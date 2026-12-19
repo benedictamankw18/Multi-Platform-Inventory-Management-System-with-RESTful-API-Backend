@@ -37,7 +37,7 @@ function PriceHistoryScreen() {
   const params = useLocalSearchParams<{ product_id?: string | string[] }>()
   const initialProductId = Array.isArray(params.product_id) ? params.product_id[0] : params.product_id
   const { formatMoney } = useCurrency()
-  const { selectedBranch, branches } = useAuth()
+  const { branches } = useAuth()
 
   const [records, setRecords] = useState<PriceHistoryEntry[]>([])
   const [page, setPage] = useState(1)
@@ -48,9 +48,9 @@ function PriceHistoryScreen() {
   const [productSearch, setProductSearch] = useState('')
   const [suggestions, setSuggestions] = useState<{ product_id: string; product_name: string }[]>([])
   const [selectedProductId, setSelectedProductId] = useState(initialProductId ?? '')
-  // null = use the currently selected branch by default; '' = all branches; otherwise a specific id.
-  const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null)
-  const effectiveBranchId = selectedBranchId ?? selectedBranch?.branch_id ?? ''
+  // '' = all branches (default, includes legacy rows with no branch); otherwise a specific branch id.
+  const [selectedBranchId, setSelectedBranchId] = useState<string>('')
+  const effectiveBranchId = selectedBranchId
 
   // Debounced product lookup for the filter. Suggestions are cleared in the
   // input handler (not here) so the effect body never calls setState directly.
