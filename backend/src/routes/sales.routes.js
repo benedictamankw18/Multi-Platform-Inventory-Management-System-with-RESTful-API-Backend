@@ -12,9 +12,11 @@ const {
   listSalesQueryValidation,
   listSalesValidation,
   refundSaleValidation,
+  salesStatsValidation,
 } = require('../validations/sales.validation');
 
 router.get('/', authenticate, checkPermission('VIEW_SALES'), listSalesQueryValidation, validate, salesController.listSales);
+router.get('/stats', authenticate, checkPermission('VIEW_SALES'), salesStatsValidation, validate, salesController.getSalesStats);
 router.post('/', authenticate, checkPermission('CREATE_SALE'), createSaleValidation, validate, idempotency('sales', { keyField: 'local_transaction_id' }), salesController.createSale);
 router.post('/search', authenticate, checkPermission('VIEW_SALES'), listSalesValidation, validate, salesController.searchSales);
 router.get('/:saleId/items', authenticate, checkPermission('VIEW_SALES'), saleIdValidation, validate, salesController.getSaleItems);

@@ -1066,6 +1066,21 @@ export async function getSales(params?: Record<string, unknown>) {
   return data
 }
 
+export type SalesStats = {
+  transactions: number
+  total_sales: number
+  profit: number
+  startDate: string | null
+  endDate: string | null
+  period: string
+  branch_id: string | null
+}
+
+export async function getSalesStats(params?: { period?: 'today' | 'week' | 'month' | 'year' | 'total'; branchId?: string }) {
+  const { data } = await api.get<{ data: SalesStats }>('/sales/stats', { params })
+  return data
+}
+
 export async function getSaleById(id: string) {
   const { data } = await api.get(`/sales/${id}`)
   return data

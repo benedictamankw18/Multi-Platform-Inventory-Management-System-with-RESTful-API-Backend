@@ -3,6 +3,7 @@ const notificationRepo = require('../repositories/notification.repository');
 const auditRepo = require('../repositories/audit.repository');
 const userRepo = require('../repositories/user.repository');
 const queueService = require('./queue.service');
+const pushService = require('./push.service');
 const AppError = require('../utils/AppError');
 
 async function createNotification({ user_id, title, body, message, branch_id, priority, type, data, createdBy, recipients, target = 'USERS', expires_at, channels = ['in_app'] }) {
@@ -55,6 +56,20 @@ async function createNotification({ user_id, title, body, message, branch_id, pr
         }).catch((e) => console.error('sms enqueue error', e && e.message));
       }
     }
+  }
+
+  const shouldPush = channels.includes('push') || channels.includes('in_app') || channels.length === 0;
+  if (shouldPush) {
+    pushService.sendPushToUsers(recipientIds, {
+      title: title || 'Notification',
+      body: message || '',
+      data: {
+        notificationId: created.notification_id,
+        type: type || null,
+        branchId: branch_id || null,
+        url: '/notifications',
+      },
+    }).catch((e) => console.error('push send error', e && e.message));
   }
 
   return created;

@@ -6,6 +6,7 @@ import { PERMISSIONS } from '@/config/permissions'
 import { LoadingScreen } from '@/components/LoadingScreen'
 import { TabBar, type TabBarItem } from '@/components/TabBar'
 import { OfflineBanner } from '@/components/OfflineBanner'
+import { useUnreadNotifications } from '@/hooks/useUnreadNotifications'
 
 /**
  * Authenticated shell. Guards every nested route:
@@ -23,6 +24,7 @@ export default function AppLayout() {
   const { isAuthenticated, isLoading, needsBranchSelection, permissionsLoaded, hasPermission } =
     useAuth()
   const { configured } = useServerConfig()
+  useUnreadNotifications(isAuthenticated && !needsBranchSelection && permissionsLoaded && configured)
 
   if (isLoading) return <LoadingScreen />
 
@@ -68,6 +70,7 @@ export default function AppLayout() {
       <Tabs.Screen name="inventory" options={{ title: 'Inventory', href: null }} />
       <Tabs.Screen name="stock-movements" options={{ title: 'Stock', href: null }} />
       <Tabs.Screen name="printers" options={{ title: 'Printers', href: null }} />
+      <Tabs.Screen name="notifications" options={{ title: 'Notifications', href: null }} />
     </Tabs>
     </>
   )

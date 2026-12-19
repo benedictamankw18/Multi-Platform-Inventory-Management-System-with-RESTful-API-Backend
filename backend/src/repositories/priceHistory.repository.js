@@ -13,9 +13,10 @@ exports.createPriceHistory = async ({
   source = null,
   reference_type = null,
   reference_id = null,
+  branch_id = null,
 } = {}, client = db) => {
-  const cols = ['history_id', 'product_id', 'old_price', 'new_price', 'changed_by', 'price_type', 'source', 'reference_type', 'reference_id'];
-  const params = [history_id, product_id || null, old_price, new_price, changed_by || null, price_type, source, reference_type, reference_id];
+  const cols = ['history_id', 'product_id', 'old_price', 'new_price', 'changed_by', 'price_type', 'source', 'reference_type', 'reference_id', 'branch_id'];
+  const params = [history_id, product_id || null, old_price, new_price, changed_by || null, price_type, source, reference_type, reference_id, branch_id || null];
 
   // If an effective_date is supplied, insert it into created_at column.
   if (effective_date) {
@@ -37,22 +38,31 @@ exports.getPriceHistoryById = async (history_id, client = db) => {
 
 exports.listPriceHistoryByProduct = async (
     product_id,
-    { limit = 50, offset = 0 } = {},
+    { limit = 50, offset = 0, branch_id = null } = {},
     client = db
 ) => {
 
     let q = `
-        SELECT ph.*, p.product_name, pri.image_url, u.full_name AS changed_by_name
+        SELECT ph.*, p.product_name, pri.image_url, u.full_name AS changed_by_name, b.name AS branch_name
         FROM ${TABLE} ph
         LEFT JOIN products p ON p.product_id = ph.product_id
         LEFT JOIN product_images pri ON pri.product_id = ph.product_id AND pri.is_primary = TRUE
         LEFT JOIN users u ON u.user_id = ph.changed_by
+        LEFT JOIN branches b ON b.branch_id = ph.branch_id
     `;
     const params = [];
+    const where = [];
 
     if (product_id) {
         params.push(product_id);
-        q += ` WHERE ph.product_id = $${params.length}`;
+        where.push(`ph.product_id = $${params.length}`);
+    }
+    if (branch_id) {
+        params.push(branch_id);
+        where.push(`ph.branch_id = $${params.length}`);
+    }
+    if (where.length > 0) {
+        q += ` WHERE ${where.join(' AND ')}`;
     }
 
     params.push(limit);

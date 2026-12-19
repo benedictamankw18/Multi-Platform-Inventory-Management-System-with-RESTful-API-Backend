@@ -99,6 +99,19 @@ export default function MoreScreen() {
       <View style={styles.card}>
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="Notifications"
+          accessibilityHint="View your notifications"
+          style={({ pressed }) => [styles.linkRow, pressed && styles.pressedTint]}
+          onPress={() => router.push('/notifications' as never)}
+        >
+          <View style={styles.linkText}>
+            <Text style={styles.linkLabel}>Notifications</Text>
+            <Text style={styles.linkHint}>View and manage your notifications</Text>
+          </View>
+          <Feather name="chevron-right" size={20} color={colors.textMuted} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
           accessibilityLabel="Printer settings"
           accessibilityHint="Choose the receipt printer used for POS and sales"
           style={({ pressed }) => [styles.linkRow, pressed && styles.pressedTint]}

@@ -8,7 +8,7 @@ import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import {
   getSales, getSaleById, getSaleReceipt, getBusinessSettings,
-  getSystemSetting, resolveImageUrl, voidSale, refundSale, type Sale,
+  getSystemSetting, resolveImageUrl, voidSale, refundSale, getSalesStats, type Sale, type SalesStats,
 } from '../services/api'
 import { printReceipt } from '../services/printService'
 
@@ -49,6 +49,14 @@ export default function SalesPage() {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState('')
+  const [statsPeriod, setStatsPeriod] = useState<'today' | 'week' | 'month' | 'year'>('today')
+  const [periodStats, setPeriodStats] = useState<SalesStats | null>(null)
+  const [allTimeStats, setAllTimeStats] = useState<SalesStats | null>(null)
+  const [weekStats, setWeekStats] = useState<SalesStats | null>(null)
+  const [monthStats, setMonthStats] = useState<SalesStats | null>(null)
+  const [yearStats, setYearStats] = useState<SalesStats | null>(null)
+  const [statsLoading, setStatsLoading] = useState(false)
+  const [statsTick, setStatsTick] = useState(0)
 
   const [showExportMenu, setShowExportMenu] = useState(false)
   const exportRef = useRef<HTMLDivElement>(null)
@@ -72,7 +80,27 @@ export default function SalesPage() {
   const [businessInfo, setBusinessInfo] = useState<BusinessInfo>({})
   const barcodeRef = useRef<SVGSVGElement>(null)
 
-  const limit = 25
+    const limit = 25
+
+  function getPeriodRange(period: 'today' | 'week' | 'month' | 'year') {
+    const now = new Date()
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    const endDate = today.toISOString().slice(0, 10)
+    if (period === 'today') return { startDate: endDate, endDate }
+    if (period === 'week') {
+      const day = today.getDay()
+      const diff = day === 0 ? 6 : day - 1
+      const start = new Date(today)
+      start.setDate(today.getDate() - diff)
+      return { startDate: start.toISOString().slice(0, 10), endDate }
+    }
+    if (period === 'month') {
+      const start = new Date(today.getFullYear(), today.getMonth(), 1)
+      return { startDate: start.toISOString().slice(0, 10), endDate }
+    }
+    const start = new Date(today.getFullYear(), 0, 1)
+    return { startDate: start.toISOString().slice(0, 10), endDate }
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -81,6 +109,9 @@ export default function SalesPage() {
       if (search) params.q = search
       if (selectedBranch) params.branchId = selectedBranch.branch_id
       if (statusFilter) params.status = statusFilter
+      const range = getPeriodRange(statsPeriod)
+      params.startDate = range.startDate
+      params.endDate = range.endDate
       const res = await getSales(params)
       setSales(res.data ?? [])
       setTotal(res.total ?? 0)
@@ -89,9 +120,42 @@ export default function SalesPage() {
       setTotal(0)
     }
     setLoading(false)
-  }, [page, search, selectedBranch, statusFilter])
+  }, [page, search, selectedBranch, statusFilter, statsPeriod])
+
+  const loadPeriodStats = useCallback(async () => {
+    setStatsLoading(true)
+    try {
+      const branchId = selectedBranch?.branch_id
+      const res = await getSalesStats({ period: statsPeriod, ...(branchId ? { branchId } : {}) })
+      setPeriodStats(res?.data ?? null)
+    } catch {
+      setPeriodStats(null)
+    } finally {
+      setStatsLoading(false)
+    }
+  }, [selectedBranch, statsPeriod, statsTick])
+
+  const loadSummaryStats = useCallback(async () => {
+    try {
+      const branchId = selectedBranch?.branch_id
+      const [totalRes, weekRes, monthRes, yearRes] = await Promise.all([
+        getSalesStats({ period: 'total', ...(branchId ? { branchId } : {}) }),
+        getSalesStats({ period: 'week', ...(branchId ? { branchId } : {}) }),
+        getSalesStats({ period: 'month', ...(branchId ? { branchId } : {}) }),
+        getSalesStats({ period: 'year', ...(branchId ? { branchId } : {}) }),
+      ])
+      setAllTimeStats(totalRes?.data ?? null)
+      setWeekStats(weekRes?.data ?? null)
+      setMonthStats(monthRes?.data ?? null)
+      setYearStats(yearRes?.data ?? null)
+    } catch {
+      /* keep previous summary values */
+    }
+  }, [selectedBranch, statsTick])
 
   useEffect(() => { load() }, [load])
+  useEffect(() => { void loadPeriodStats() }, [loadPeriodStats])
+  useEffect(() => { void loadSummaryStats() }, [loadSummaryStats])
 
   useEffect(() => {
     function onClick(e: MouseEvent) {
@@ -142,6 +206,7 @@ export default function SalesPage() {
       toast('Sale voided successfully', 'success')
       closeAction()
       load()
+      setStatsTick((t) => t + 1)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to void sale'
       toast(msg, 'error')
@@ -160,6 +225,7 @@ export default function SalesPage() {
       toast('Sale refunded successfully', 'success')
       closeAction()
       load()
+      setStatsTick((t) => t + 1)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to refund sale'
       toast(msg, 'error')
@@ -349,6 +415,72 @@ export default function SalesPage() {
               </button>
             </div>
           )}
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 16 }}>
+        <div className="glass-card" style={{ padding: 16 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Total Sales</div>
+          <div style={{ fontSize: 22, fontWeight: 700 }}>{formatCurrency(allTimeStats?.total_sales ?? 0)}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>{allTimeStats?.transactions ?? 0} transactions</div>
+        </div>
+        <div className="glass-card" style={{ padding: 16 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Weekly Sales</div>
+          <div style={{ fontSize: 22, fontWeight: 700 }}>{formatCurrency(weekStats?.total_sales ?? 0)}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>{weekStats?.transactions ?? 0} transactions</div>
+        </div>
+        <div className="glass-card" style={{ padding: 16 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Monthly Sales</div>
+          <div style={{ fontSize: 22, fontWeight: 700 }}>{formatCurrency(monthStats?.total_sales ?? 0)}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>{monthStats?.transactions ?? 0} transactions</div>
+        </div>
+        <div className="glass-card" style={{ padding: 16 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Yearly Sales</div>
+          <div style={{ fontSize: 22, fontWeight: 700 }}>{formatCurrency(yearStats?.total_sales ?? 0)}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>{yearStats?.transactions ?? 0} transactions</div>
+        </div>
+      </div>
+
+      <div className="glass-card" style={{ marginBottom: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+          <div>
+            <div style={{ fontWeight: 600 }}>Sales & Profit</div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              {statsLoading ? 'Loading stats...' : `${periodStats?.startDate ?? '—'}${periodStats?.endDate ? ` to ${periodStats.endDate}` : ''}`}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {([
+              ['today', 'Today'],
+              ['week', 'Weekly'],
+              ['month', 'Monthly'],
+              ['year', 'Yearly'],
+            ] as const).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={`btn ${statsPeriod === value ? 'btn--primary' : 'btn--ghost'}`}
+                onClick={() => { setStatsPeriod(value); setPage(1) }}
+                disabled={statsLoading}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+          <div style={{ background: 'var(--bg-secondary)', borderRadius: 8, padding: 14 }}>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Sales ({statsPeriod})</div>
+            <div style={{ fontSize: 20, fontWeight: 700 }}>{formatCurrency(periodStats?.total_sales ?? 0)}</div>
+          </div>
+          <div style={{ background: 'var(--bg-secondary)', borderRadius: 8, padding: 14 }}>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Profit ({statsPeriod})</div>
+            <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--success, #16a34a)' }}>{formatCurrency(periodStats?.profit ?? 0)}</div>
+          </div>
+          <div style={{ background: 'var(--bg-secondary)', borderRadius: 8, padding: 14 }}>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6 }}>Transactions ({statsPeriod})</div>
+            <div style={{ fontSize: 20, fontWeight: 700 }}>{periodStats?.transactions ?? 0}</div>
+          </div>
         </div>
       </div>
 

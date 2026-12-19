@@ -144,7 +144,7 @@ function ConnectServerScreen() {
           </div>
 
           <div className="login-footer">
-            <span>Not sure? Default is {DEFAULT_SERVER_URL}</span>
+            <span>Hosted demo: {DEFAULT_SERVER_URL}</span>
             <button
               type="button"
               className="link-button"
@@ -155,7 +155,7 @@ function ConnectServerScreen() {
                 setError(null)
               }}
             >
-              Use default
+              Demo
             </button>
           </div>
         </form>

@@ -104,7 +104,8 @@ function createHidScanner({ onScan, onStatusChange, configFile }) {
     supported = true
   } catch { /* ignore */ }
 
-  const config = readJson(configFile) || null
+  // Mutable config object so set/clear work even on a fresh install (no config file).
+  const config = readJson(configFile) || { vid: undefined, pid: undefined }
   const decoder = supported ? createDecoder() : null
   let device = null
 
@@ -137,6 +138,10 @@ function createHidScanner({ onScan, onStatusChange, configFile }) {
 
   function connect() {
     if (!supported || !config || device) return
+    if (config.vid == null || config.pid == null) {
+      setStatus('disabled')
+      return
+    }
     const target = findDevice(config.vid, config.pid)
     if (!target) {
       setStatus('not-found')

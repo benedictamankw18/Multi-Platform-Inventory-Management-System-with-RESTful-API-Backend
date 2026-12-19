@@ -72,6 +72,15 @@ async function refundSale(req, res, next) {
   }
 }
 
+async function getSalesStats(req, res, next) {
+  try {
+    const stats = await salesService.getSalesStats(req.query, req.user);
+    res.json({ data: stats });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   createSale,
   listSales,
@@ -81,4 +90,5 @@ module.exports = {
   getSaleReceipt,
   voidSale,
   refundSale,
+  getSalesStats,
 };

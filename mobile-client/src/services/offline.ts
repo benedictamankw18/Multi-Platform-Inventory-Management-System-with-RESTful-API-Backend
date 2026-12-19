@@ -562,9 +562,6 @@ export async function drainOutbox(api: AxiosInstance): Promise<{ processed: numb
       }
     }
     await setMeta('lastSyncAt', new Date().toISOString())
-    if (processed > 0 || failed > 0) {
-      void hydrateOfflineCache(api).catch(() => {})
-    }
   } finally {
     emit('sync-state', { syncing: false })
     emit('sync-done', { processed, failed })
@@ -607,48 +604,58 @@ export async function hydrateOfflineCache(api: AxiosInstance): Promise<number> {
   const token = await getAccessToken()
   if (!token) return 0
   let hydrated = 0
-  await Promise.allSettled(
-    PULL_ENTITIES.map(async (entity) => {
-      try {
-        const isFull = entity === 'products' || entity === 'inventories' || entity === 'product-batches'
-        const sinceKey = `sync:pull:${entity}`
-        // With no mirror rows yet (first run, or a mirror wiped by an older
-        // build), pull the full snapshot instead of trusting `since`.
-        const cached = await getPulledCache(entity)
-        const hasMirror = Array.isArray(cached) && cached.length > 0
-        const sinceVal = isFull || !hasMirror ? undefined : await getMeta(sinceKey)
-        const since = typeof sinceVal === 'string' && sinceVal ? sinceVal : undefined
-        const isBranchScoped = BRANCH_SCOPED_ENTITIES.includes(entity)
-        const branchId = await getSelectedBranchId()
-        if (isBranchScoped && !branchId) return
-        const res = await api.get(`/sync/${entity}/pull`, {
-          params: {
-            ...(since ? { since } : {}),
-            ...(isBranchScoped && branchId ? { branchId } : {}),
-          },
-          timeout: 15000,
-        })
-        const payload = res.data as { data?: unknown } | unknown[] | null
-        const raw = Array.isArray(payload) ? payload : payload && typeof payload === 'object' && 'data' in payload ? (payload as { data: unknown }).data : undefined
-        if (raw !== undefined) {
-          const rows = Array.isArray(raw) ? (raw as Record<string, unknown>[]) : []
-          if (isFull) {
-            // A full pull is the complete snapshot, so replacing is correct
-            // (and lets server-side deletions drop out of the mirror).
-            await cachePut(`entity:pulled:${entity}`, rows)
-          } else if (rows.length > 0) {
-            // Incremental pulls return only rows changed since `since`. Merge
-            // them into the mirror instead of replacing it — otherwise a thin
-            // or empty delta would wipe everything already cached.
-            const idField = MIRROR_ID_FIELD[entity] ?? deriveIdField(rows)
-            if (idField) await mergeEntityRows(entity, rows, idField)
-            else await cachePut(`entity:pulled:${entity}`, rows)
-          }
-          await setMeta(sinceKey, new Date().toISOString())
-          hydrated++
+  const branchId = await getSelectedBranchId()
+
+  const pullOne = async (entity: string) => {
+    try {
+      const isFull = entity === 'products' || entity === 'inventories' || entity === 'product-batches'
+      const sinceKey = `sync:pull:${entity}`
+      // With no mirror rows yet (first run, or a mirror wiped by an older
+      // build), pull the full snapshot instead of trusting `since`.
+      const cached = await getPulledCache(entity)
+      const hasMirror = Array.isArray(cached) && cached.length > 0
+      const sinceVal = isFull || !hasMirror ? undefined : await getMeta(sinceKey)
+      const since = typeof sinceVal === 'string' && sinceVal ? sinceVal : undefined
+      const isBranchScoped = BRANCH_SCOPED_ENTITIES.includes(entity)
+      if (isBranchScoped && !branchId) return
+      const res = await api.get(`/sync/${entity}/pull`, {
+        params: {
+          ...(since ? { since } : {}),
+          ...(isBranchScoped && branchId ? { branchId } : {}),
+        },
+        timeout: 20000,
+      })
+      const payload = res.data as { data?: unknown } | unknown[] | null
+      const raw = Array.isArray(payload) ? payload : payload && typeof payload === 'object' && 'data' in payload ? (payload as { data: unknown }).data : undefined
+      if (raw !== undefined) {
+        const rows = Array.isArray(raw) ? (raw as Record<string, unknown>[]) : []
+        if (isFull) {
+          // A full pull is the complete snapshot, so replacing is correct
+          // (and lets server-side deletions drop out of the mirror).
+          await cachePut(`entity:pulled:${entity}`, rows)
+        } else if (rows.length > 0) {
+          // Incremental pulls return only rows changed since `since`. Merge
+          // them into the mirror instead of replacing it — otherwise a thin
+          // or empty delta would wipe everything already cached.
+          const idField = MIRROR_ID_FIELD[entity] ?? deriveIdField(rows)
+          if (idField) await mergeEntityRows(entity, rows, idField)
+          else await cachePut(`entity:pulled:${entity}`, rows)
         }
-      } catch {}
-    }),
-  )
+        await setMeta(sinceKey, new Date().toISOString())
+        hydrated++
+      }
+    } catch {}
+  }
+
+  // Limit concurrency to avoid a burst of parallel sync requests/timeouts on slow networks.
+  const CONCURRENCY = 2
+  let index = 0
+  const workers = Array.from({ length: Math.min(CONCURRENCY, PULL_ENTITIES.length) }, async () => {
+    while (index < PULL_ENTITIES.length) {
+      const entity = PULL_ENTITIES[index++]
+      await pullOne(entity)
+    }
+  })
+  await Promise.allSettled(workers)
   return hydrated
 }

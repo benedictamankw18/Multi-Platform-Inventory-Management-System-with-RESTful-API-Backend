@@ -421,7 +421,7 @@ The web and desktop clients share the React architecture:
 | ---- | ----- |
 | `.env` (root) | Docker Compose only (secrets, ports). |
 | `backend/.env` | Local backend development. |
-| `VITE_API_BASE_URL` (web & desktop) | Optional; both clients default to the relative path `/api/v1`. In dev the Vite server proxies `/api` and `/uploads` to `http://localhost:8040`. |
+| `VITE_API_BASE_URL` (web & desktop) | Optional. Desktop defaults to `https://multi-platform-inventory-management.onrender.com/api/v1`; web defaults to the relative path `/api/v1`. In dev the Vite servers proxy `/api` and `/uploads` to `http://localhost:8040`. |
 
 `backend/src/config/db.js` resolves the pool from either discrete `DB_*` /
 `PG*` values **or** a `DATABASE_URL` (discrete values win). `TRUST_PROXY`

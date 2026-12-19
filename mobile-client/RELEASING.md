@@ -45,8 +45,8 @@ build runs** — it is baked in, not read at runtime. Two consequences:
 
 - Set it **before** you build. Editing it after the fact has no effect on an existing APK.
 - `.env*.local` is gitignored (`.gitignore:34`), so the file is **not** uploaded by EAS Build. A
-  cloud build without an explicit `env` block in `eas.json` falls back to the code default, which
-  on Android is `http://10.0.2.2:8040/api/v1` — emulator loopback, useless on a real phone.
+  cloud build without an explicit `env` block in `eas.json` falls back to the code default,
+  `https://multi-platform-inventory-management.onrender.com/api/v1` — reachable on a real phone.
 
 **The embedded value is only a suggestion, not a hard-coded server.** The app forces a server
 choice on first run:

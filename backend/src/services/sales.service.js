@@ -419,9 +419,52 @@ async function getSaleItems(id) {
   return sale.items || [];
 }
 
+function toIsoDate(d) {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function resolveSalesPeriod(period) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const endDate = toIsoDate(today);
+  switch ((period || 'today').toLowerCase()) {
+    case 'today':
+      return { startDate: endDate, endDate, period: 'today' };
+    case 'week': {
+      const day = today.getDay(); // 0=Sun
+      const diff = day === 0 ? 6 : day - 1; // Monday start
+      const start = new Date(today);
+      start.setDate(today.getDate() - diff);
+      return { startDate: toIsoDate(start), endDate, period: 'week' };
+    }
+    case 'month': {
+      const start = new Date(today.getFullYear(), today.getMonth(), 1);
+      return { startDate: toIsoDate(start), endDate, period: 'month' };
+    }
+    case 'year': {
+      const start = new Date(today.getFullYear(), 0, 1);
+      return { startDate: toIsoDate(start), endDate, period: 'year' };
+    }
+    case 'total':
+      return { startDate: null, endDate: null, period: 'total' };
+    default:
+      return { startDate: endDate, endDate, period: 'today' };
+  }
+}
+
+async function getSalesStats(query = {}, actor = null) {
+  const branchId = query.branchId || (actor && (actor.branch_id || actor.branchId)) || null;
+  const { startDate, endDate, period } = resolveSalesPeriod(query.period);
+  const stats = await salesRepo.getSalesStats({ startDate, endDate, branchId });
+  return { ...stats, startDate, endDate, period, branch_id: branchId };
+}
+
 async function listSales(query) {
-  const { q, customerId, branchId, status, page = 1, limit = 25 } = query || {};
-  const filters = { q, customerId, branchId, status };
+  const { q, customerId, branchId, status, startDate, endDate, page = 1, limit = 25 } = query || {};
+  const filters = { q, customerId, branchId, status, startDate, endDate };
   const lim = Number(limit);
   const offset = (Number(page) - 1) * lim;
   const [sales, total] = await Promise.all([
@@ -627,4 +670,5 @@ module.exports = {
   getSaleReceipt,
   voidSale,
   refundSale,
+  getSalesStats,
 };

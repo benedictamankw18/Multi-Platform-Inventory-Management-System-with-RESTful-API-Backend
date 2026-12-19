@@ -11,19 +11,19 @@
  */
 
 import axios from 'axios'
-import { SERVER_URL_STORAGE_KEY, setApiBaseUrl } from './api'
+import { DEMO_API_BASE_URL, SERVER_URL_STORAGE_KEY, setApiBaseUrl } from './api'
 import { cacheClear, outboxClear } from './offlineStore'
 
 /**
  * Suggested default. Prefer an absolute build-time env URL; otherwise fall back
- * to the dev server (Vite proxies /api to :8040). A *relative* env value is
- * unusable as a suggestion because packaged builds load over file://.
+ * to the hosted demo API. A *relative* env value is unusable as a suggestion
+ * because packaged builds load over file://.
  */
 const ENV_BASE_URL = import.meta.env.VITE_API_BASE_URL
 export const DEFAULT_SERVER_URL =
   ENV_BASE_URL && /^https?:\/\//i.test(ENV_BASE_URL)
     ? ENV_BASE_URL
-    : 'http://localhost:8040/api/v1'
+    : DEMO_API_BASE_URL
 
 export type NormalizeResult =
   | { ok: true; url: string; warning: string | null }

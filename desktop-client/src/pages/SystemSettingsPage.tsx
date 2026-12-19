@@ -114,7 +114,7 @@ export default function SystemSettingsPage() {
         setSelectedPrinter('')
         setSilentMode(true)
       }
-      setPrinterMsg({ type: 'success', text: 'Printer settings cleared — uses the system default printer with the print dialog.' })
+      setPrinterMsg({ type: 'success', text: 'Printer settings cleared — uses the system default printer in silent mode.' })
     } catch {
       setPrinterMsg({ type: 'error', text: 'Failed to clear printer settings.' })
     }

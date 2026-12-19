@@ -51,7 +51,7 @@ async function getSaleById(saleId) {
   return sale;
 }
 
-function buildSalesWhere({ q: search, customerId, status, branchId } = {}) {
+function buildSalesWhere({ q: search, customerId, status, branchId, startDate, endDate } = {}) {
   const params = [];
   const where = [];
   if (search) {
@@ -70,13 +70,21 @@ function buildSalesWhere({ q: search, customerId, status, branchId } = {}) {
     params.push(branchId);
     where.push(`s.branch_id = $${params.length}`);
   }
+  if (startDate) {
+    params.push(startDate);
+    where.push(`s.sale_date >= $${params.length}::date`);
+  }
+  if (endDate) {
+    params.push(endDate);
+    where.push(`s.sale_date < ($${params.length}::date + interval '1 day')`);
+  }
   return { where, params };
 }
 
 const FROM_CLAUSE = `${TABLE} s LEFT JOIN customers c ON s.customer_id = c.customer_id`;
 
-async function listSales({ q: search, customerId, status, branchId, limit = 25, offset = 0 } = {}) {
-  const { where, params } = buildSalesWhere({ q: search, customerId, status, branchId });
+async function listSales({ q: search, customerId, status, branchId, startDate, endDate, limit = 25, offset = 0 } = {}) {
+  const { where, params } = buildSalesWhere({ q: search, customerId, status, branchId, startDate, endDate });
   let base = `SELECT s.*, COALESCE(c.business_name, c.contact_name, s.customer_name) AS customer_name FROM ${FROM_CLAUSE}`;
   if (where.length) base += ` WHERE ` + where.join(' AND ');
   params.push(limit, offset);
@@ -85,8 +93,8 @@ async function listSales({ q: search, customerId, status, branchId, limit = 25, 
   return rows;
 }
 
-async function countSales({ q: search, customerId, status, branchId } = {}) {
-  const { where, params } = buildSalesWhere({ q: search, customerId, status, branchId });
+async function countSales({ q: search, customerId, status, branchId, startDate, endDate } = {}) {
+  const { where, params } = buildSalesWhere({ q: search, customerId, status, branchId, startDate, endDate });
   let query = `SELECT COUNT(*) FROM ${FROM_CLAUSE}`;
   if (where.length) query += ` WHERE ${where.join(' AND ')}`;
   const { rows } = await client.query(query, params);
@@ -118,6 +126,65 @@ async function voidSale(saleId) {
   return rows[0];
 }
 
+async function getSalesStats({ startDate = null, endDate = null, branchId = null } = {}) {
+  const params = [];
+  const where = [];
+  if (startDate) {
+    params.push(startDate);
+    where.push(`s.sale_date >= $${params.length}::date`);
+  }
+  if (endDate) {
+    params.push(endDate);
+    where.push(`s.sale_date < ($${params.length}::date + interval '1 day')`);
+  }
+  if (branchId) {
+    params.push(branchId);
+    where.push(`s.branch_id = $${params.length}`);
+  }
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+
+  const salesQ = `
+    SELECT
+      COUNT(*)::int AS transactions,
+      COALESCE(SUM(s.total_amount), 0) AS total_sales
+    FROM ${TABLE} s
+    ${whereSql}
+  `;
+  const salesRes = await client.query(salesQ, params);
+
+  const profitParams = [];
+  const profitWhere = [];
+  if (startDate) {
+    profitParams.push(startDate);
+    profitWhere.push(`s.sale_date >= $${profitParams.length}::date`);
+  }
+  if (endDate) {
+    profitParams.push(endDate);
+    profitWhere.push(`s.sale_date < ($${profitParams.length}::date + interval '1 day')`);
+  }
+  if (branchId) {
+    profitParams.push(branchId);
+    profitWhere.push(`s.branch_id = $${profitParams.length}`);
+  }
+  const profitWhereSql = profitWhere.length ? `WHERE ${profitWhere.join(' AND ')}` : '';
+  const profitQ = `
+    SELECT COALESCE(SUM(si.quantity * (si.unit_price - COALESCE(si.cost_price, p.cost_price, 0))), 0) AS profit
+    FROM sale_items si
+    JOIN sales s ON si.sale_id = s.sale_id
+    LEFT JOIN products p ON si.product_id = p.product_id
+    ${profitWhereSql}
+  `;
+  const profitRes = await client.query(profitQ, profitParams);
+
+  const row = salesRes.rows[0] || {};
+  const profitRow = profitRes.rows[0] || {};
+  return {
+    transactions: Number(row.transactions || 0),
+    total_sales: Number(row.total_sales || 0),
+    profit: Number(profitRow.profit || 0),
+  };
+}
+
 module.exports = {
   createSale,
   createSaleItems,
@@ -126,4 +193,5 @@ module.exports = {
   countSales,
   updateSale,
   voidSale,
+  getSalesStats,
 };

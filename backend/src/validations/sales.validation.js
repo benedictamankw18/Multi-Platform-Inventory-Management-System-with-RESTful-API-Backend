@@ -57,6 +57,8 @@ const listSalesQueryValidation = [
   query('customerId').optional().isUUID().withMessage('customerId must be a UUID.'),
   query('branchId').optional().isUUID().withMessage('branchId must be a UUID.'),
   query('status').optional().isIn(['COMPLETED', 'PARTIALLY_PAID', 'VOID', 'REFUNDED', 'PARTIALLY_REFUNDED']),
+  query('startDate').optional().isISO8601().withMessage('startDate must be a date.'),
+  query('endDate').optional().isISO8601().withMessage('endDate must be a date.'),
   query('page').optional().isInt({ min: 1 }),
   query('limit').optional().isInt({ min: 1, max: 10000 }),
 ];
@@ -66,6 +68,8 @@ const listSalesValidation = [
   body('customerId').optional().isUUID().withMessage('customerId must be a UUID.'),
   body('branchId').optional().isUUID().withMessage('branchId must be a UUID.'),
   body('status').optional().isIn(['COMPLETED', 'PARTIALLY_PAID', 'VOID', 'REFUNDED', 'PARTIALLY_REFUNDED']),
+  body('startDate').optional().isISO8601().withMessage('startDate must be a date.'),
+  body('endDate').optional().isISO8601().withMessage('endDate must be a date.'),
   body('page').optional().isInt({ min: 1 }),
   body('limit').optional().isInt({ min: 1, max: 10000 }),
 ];
@@ -75,10 +79,18 @@ const refundSaleValidation = [
   body('reason').optional().trim().isLength({ max: 500 }),
 ];
 
+const salesStatsValidation = [
+  query('period').optional().isIn(['today', 'week', 'month', 'year', 'total']).withMessage('Invalid period.'),
+  query('branchId').optional().isUUID().withMessage('branchId must be a UUID.'),
+  query('startDate').optional().isISO8601().withMessage('startDate must be a date.'),
+  query('endDate').optional().isISO8601().withMessage('endDate must be a date.'),
+];
+
 module.exports = {
   saleIdValidation,
   createSaleValidation,
   listSalesQueryValidation,
   listSalesValidation,
   refundSaleValidation,
+  salesStatsValidation,
 };

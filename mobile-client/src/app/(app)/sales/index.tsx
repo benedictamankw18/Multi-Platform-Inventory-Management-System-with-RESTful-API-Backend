@@ -199,11 +199,9 @@ function SalesList() {
           onEndReachedThreshold={0.4}
           ListEmptyComponent={<Text style={styles.empty}>No sales found.</Text>}
           ListFooterComponent={
-            loadingMore ? (
-              <ActivityIndicator style={styles.footerLoader} color={colors.primary} />
-            ) : hasMore ? (
-              <Pressable style={styles.loadMore} onPress={loadMore}>
-                <Text style={styles.loadMoreText}>Load more</Text>
+            hasMore ? (
+              <Pressable style={[styles.loadMore, loadingMore && styles.loadMoreDisabled]} onPress={loadMore} disabled={loadingMore}>
+                {loadingMore ? <ActivityIndicator color={colors.primary} /> : <Text style={styles.loadMoreText}>Load more</Text>}
               </Pressable>
             ) : sales.length > 0 ? (
               <Text style={styles.footerNote}>{total} sale{total === 1 ? '' : 's'}</Text>
@@ -296,6 +294,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     alignItems: 'center',
   },
+  loadMoreDisabled: { opacity: 0.6 },
   loadMoreText: { fontSize: fontSize.sm, color: colors.primary, fontWeight: '600' },
   footerNote: { textAlign: 'center', color: colors.textMuted, fontSize: fontSize.sm, marginTop: spacing.md },
 })

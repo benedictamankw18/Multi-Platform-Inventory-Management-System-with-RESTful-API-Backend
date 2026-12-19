@@ -34,8 +34,9 @@ export { isAxiosError }
 
 
 /**
- * Build the *default* base URL from the build-time env var, applying the
- * Android-emulator localhost mapping. This is only the seed value; the running
+ * Build the *default* base URL from the build-time env var (applying the
+ * Android-emulator localhost mapping for local env URLs). With no env var, it
+ * falls back to the hosted demo API. This is only the seed value; the running
  * value comes from `getApiBaseUrl()` and may have been set by the
  * "Connect to Your Server" screen (persisted in SecureStore).
  */
@@ -48,8 +49,9 @@ const getDefaultBaseUrl = () => {
     }
     return env
   }
-  if (Platform.OS === 'android') return 'http://10.0.2.2:8040/api/v1'
-  return 'http://localhost:8040/api/v1'
+  // No env override: use the hosted demo on every platform. The localhost
+  // mapping above applies only to explicitly configured local env URLs.
+  return 'https://multi-platform-inventory-management.onrender.com/api/v1'
 }
 
 const DEFAULT_BASE_URL = getDefaultBaseUrl()
@@ -240,6 +242,8 @@ export type PriceHistoryEntry = {
   source: string | null
   reference_type: string | null
   reference_id: string | null
+  branch_id?: string | null
+  branch_name?: string | null
 }
 
 export type InventoryItem = {
@@ -289,12 +293,16 @@ export type CreateInventoryTransactionInput = {
 
 export type NotificationItem = {
   notification_id: string
+  branch_id?: string | null
   title: string | null
   message: string | null
   notification_type: string | null
   priority: string | null
   is_read: boolean
+  read_at?: string | null
   created_at: string | null
+  created_by?: string | null
+  expires_at?: string | null
 }
 
 // ---- Sales ----------------------------------------------------------------
@@ -1066,6 +1074,16 @@ export async function getProductCount(branchId?: string) {
 
 export async function getMyNotifications(params?: Record<string, unknown>) {
   const { data } = await api.get<{ data: NotificationItem[] }>('/notifications/me', { params })
+  return data
+}
+
+export async function markNotificationRead(id: string) {
+  const { data } = await api.patch<{ data: NotificationItem }>(`/notifications/${id}/read`)
+  return data
+}
+
+export async function deleteNotification(id: string) {
+  const { data } = await api.delete<{ data: NotificationItem }>(`/notifications/${id}`)
   return data
 }
 

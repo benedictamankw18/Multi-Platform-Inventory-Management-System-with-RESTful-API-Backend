@@ -103,6 +103,7 @@ function PosView() {
   const [error, setError] = useState<string | null>(null)
   const [lastSale, setLastSale] = useState<Sale | null>(null)
   const [pendingTxnId, setPendingTxnId] = useState<string | null>(null)
+  const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({})
 
   const subtotal = cart.reduce((sum, item) => sum + item.quantity * item.unit_price, 0)
   const totalDiscount = cart.reduce((sum, item) => sum + item.line_discount, 0)
@@ -123,6 +124,7 @@ function PosView() {
 
   function resetSale() {
     setCart([])
+    setQtyDrafts({})
     setPayments([])
     setNewPaymentAmount('')
     setCustomerName('')
@@ -163,11 +165,25 @@ function PosView() {
         return { ...item, quantity, ...computeLine(item.product, quantity, unitPrice) }
       })
     })
+    if (next <= 0) {
+      setQtyDrafts((prev) => {
+        if (!(productId in prev)) return prev
+        const nextDrafts = { ...prev }
+        delete nextDrafts[productId]
+        return nextDrafts
+      })
+    }
     setError(null)
   }
 
   function removeFromCart(productId: string) {
     setCart((prev) => prev.filter((item) => item.product.product_id !== productId))
+    setQtyDrafts((prev) => {
+      if (!(productId in prev)) return prev
+      const nextDrafts = { ...prev }
+      delete nextDrafts[productId]
+      return nextDrafts
+    })
   }
 
   async function runSearch(raw: string) {
@@ -297,6 +313,7 @@ function PosView() {
         const sale = await api.createSale(salePayload)
         setLastSale(sale)
         setCart([])
+        setQtyDrafts({})
         setPayments([])
         setNewPaymentAmount('')
         setCustomerName('')
@@ -350,6 +367,7 @@ function PosView() {
           })
           setLastSale(created)
           setCart([])
+        setQtyDrafts({})
           setPayments([])
           setNewPaymentAmount('')
           setCustomerName('')
@@ -431,14 +449,46 @@ function PosView() {
                 <View style={styles.qtyRow}>
                   <Pressable
                     style={styles.qtyButton}
-                    onPress={() => changeQuantity(item.product.product_id, item.quantity - 1)}
+                    onPress={() => {
+                      const next = item.quantity - 1
+                      setQtyDrafts((prev) => ({ ...prev, [item.product.product_id]: String(Math.max(0, next)) }))
+                      changeQuantity(item.product.product_id, next)
+                    }}
                   >
                     <Text style={styles.qtyButtonText}>−</Text>
                   </Pressable>
-                  <Text style={styles.qtyValue}>{item.quantity}</Text>
+                  <TextInput
+                    style={styles.qtyInput}
+                    value={qtyDrafts[item.product.product_id] ?? String(item.quantity)}
+                    onChangeText={(text) => {
+                      const cleaned = text.replace(/[^0-9]/g, '')
+                      setQtyDrafts((prev) => ({ ...prev, [item.product.product_id]: cleaned }))
+                      if (cleaned === '') return
+                      const parsed = Number(cleaned)
+                      if (Number.isFinite(parsed)) changeQuantity(item.product.product_id, parsed)
+                    }}
+                    onBlur={() => {
+                      const raw = qtyDrafts[item.product.product_id]
+                      const parsed = Number(raw)
+                      const normalized = Number.isFinite(parsed) && parsed >= 1 ? Math.min(Math.round(parsed), MAX_QUANTITY) : 1
+                      setQtyDrafts((prev) => {
+                        const next = { ...prev }
+                        delete next[item.product.product_id]
+                        return next
+                      })
+                      changeQuantity(item.product.product_id, normalized)
+                    }}
+                    keyboardType="number-pad"
+                    inputMode="numeric"
+                    selectTextOnFocus
+                  />
                   <Pressable
                     style={styles.qtyButton}
-                    onPress={() => changeQuantity(item.product.product_id, item.quantity + 1)}
+                    onPress={() => {
+                      const next = item.quantity + 1
+                      setQtyDrafts((prev) => ({ ...prev, [item.product.product_id]: String(Math.min(next, MAX_QUANTITY)) }))
+                      changeQuantity(item.product.product_id, next)
+                    }}
                   >
                     <Text style={styles.qtyButtonText}>+</Text>
                   </Pressable>
@@ -742,6 +792,19 @@ const styles = StyleSheet.create({
   },
   qtyButtonText: { fontSize: fontSize.lg, color: colors.text, lineHeight: fontSize.lg },
   qtyValue: { minWidth: 28, textAlign: 'center', fontSize: fontSize.md, color: colors.text },
+  qtyInput: {
+    minWidth: 48,
+    width: 56,
+    textAlign: 'center',
+    fontSize: fontSize.md,
+    color: colors.text,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.sm,
+    paddingVertical: 4,
+    paddingHorizontal: spacing.xs,
+    backgroundColor: colors.surface,
+  },
   removeButton: { marginLeft: spacing.sm },
   removeText: { fontSize: fontSize.sm, color: colors.danger, fontWeight: '600' },
   cartTotal: { fontSize: fontSize.md, fontWeight: '700', color: colors.text },
