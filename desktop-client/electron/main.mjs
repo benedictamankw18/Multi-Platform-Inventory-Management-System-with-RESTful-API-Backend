@@ -237,8 +237,8 @@ ipcMain.handle('printer:get-printers', async (event) => {
   try {
     const printers = await win.webContents.getPrintersAsync()
     return printers.map((p) => ({
-      name: p.name ?? p.deviceName ?? '',
-      deviceName: p.deviceName ?? '',
+      name: p.displayName || p.name || '',
+      deviceName: p.name || p.displayName || '',
       isDefault: !!p.isDefault,
     }))
   } catch {
