@@ -43,7 +43,7 @@ exports.listPriceHistoryByProduct = async (
 ) => {
 
     let q = `
-        SELECT ph.*, p.product_name, pri.image_url, u.full_name AS changed_by_name, b.name AS branch_name
+        SELECT ph.*, p.product_name, pri.image_url, u.full_name AS changed_by_name, b.branch_name
         FROM ${TABLE} ph
         LEFT JOIN products p ON p.product_id = ph.product_id
         LEFT JOIN product_images pri ON pri.product_id = ph.product_id AND pri.is_primary = TRUE

@@ -23,19 +23,15 @@ interface PriceRecord {
 
 export default function PriceHistoryPage() {
   const { formatCurrency } = useCurrency()
-  const { selectedBranch, branches } = useAuth()
+  const { branches } = useAuth()
   const [records, setRecords] = useState<PriceRecord[]>([])
   const [products, setProducts] = useState<Array<{ product_id: string; product_name: string }>>([])
   const [productSearch, setProductSearch] = useState('')
   const [selectedProductId, setSelectedProductId] = useState('')
-  const [selectedBranchId, setSelectedBranchId] = useState<string>(selectedBranch?.branch_id ?? '')
+  const [selectedBranchId, setSelectedBranchId] = useState<string>('')
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const limit = 50
-
-  useEffect(() => {
-    if (selectedBranch?.branch_id) setSelectedBranchId(selectedBranch.branch_id)
-  }, [selectedBranch?.branch_id])
 
   const load = useCallback(async () => {
     setLoading(true)
