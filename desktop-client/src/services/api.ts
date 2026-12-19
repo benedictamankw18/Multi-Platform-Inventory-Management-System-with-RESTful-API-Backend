@@ -40,8 +40,11 @@ export type ApiError = {
 // The API base URL is runtime-configurable: the "Connect to Your Server" screen
 // persists a chosen server and calls `setApiBaseUrl`. It is seeded from the
 // stored value first (so a restart targets the right server before *any*
-// request fires), then the build-time env var / dev-proxy default.
+// request fires), then the build-time env var / hosted demo default.
 export const SERVER_URL_STORAGE_KEY = 'serverUrl'
+
+/** Hosted demo API used when neither a stored server nor an env override is set. */
+export const DEMO_API_BASE_URL = 'https://multi-platform-inventory-management.onrender.com/api/v1'
 
 function readStoredServerUrl(): string | null {
   try {
@@ -51,7 +54,8 @@ function readStoredServerUrl(): string | null {
   }
 }
 
-const DEFAULT_BASE_URL = readStoredServerUrl() ?? import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
+const DEFAULT_BASE_URL =
+  readStoredServerUrl() ?? import.meta.env.VITE_API_BASE_URL ?? DEMO_API_BASE_URL
 
 let currentBaseUrl = DEFAULT_BASE_URL
 
@@ -1106,6 +1110,21 @@ export type Sale = {
 
 export async function getSales(params?: Record<string, unknown>) {
   const { data } = await api.get<{ data: Sale[]; total: number }>('/sales', { params })
+  return data
+}
+
+export type SalesStats = {
+  transactions: number
+  total_sales: number
+  profit: number
+  startDate: string | null
+  endDate: string | null
+  period: string
+  branch_id: string | null
+}
+
+export async function getSalesStats(params?: { period?: 'today' | 'week' | 'month' | 'year' | 'total'; branchId?: string }) {
+  const { data } = await api.get<{ data: SalesStats }>('/sales/stats', { params })
   return data
 }
 

@@ -263,12 +263,13 @@ value for your target:
 
 | Environment | Base URL |
 |---|---|
+| Hosted demo (default) | `https://multi-platform-inventory-management.onrender.com/api/v1` |
 | Android emulator → host | `http://10.0.2.2:8040/api/v1` |
 | iOS simulator → host | `http://localhost:8040/api/v1` |
 | Physical device (dev) | `http://<host-LAN-IP>:8040/api/v1` |
 | Production | `https://<your-domain>/api/v1` (HTTPS required for stores) |
 
-If the variable is unset, the app falls back to `http://localhost:8040/api/v1`.
+If the variable is unset, the app falls back to the hosted demo URL above.
 
 > `localhost` on a physical device points at the device itself, not the dev machine. Use the LAN IP
 > or an Expo tunnel.
@@ -281,7 +282,7 @@ If the variable is unset, the app falls back to `http://localhost:8040/api/v1`.
 
 | Variable | Example | Notes |
 |---|---|---|
-| `EXPO_PUBLIC_API_BASE_URL` | `http://10.0.2.2:8040/api/v1` | Public (bundled) API base, includes `/api/v1` |
+| `EXPO_PUBLIC_API_BASE_URL` | `https://multi-platform-inventory-management.onrender.com/api/v1` | Public (bundled) API base, includes `/api/v1` |
 
 Only variables prefixed with `EXPO_PUBLIC_` are exposed to the app bundle, so **never put real
 secrets in these files** — they are embedded in the client.

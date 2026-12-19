@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell, ipcMain } from 'electron'
+import { app, BrowserWindow, shell, ipcMain, net } from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
@@ -237,8 +237,8 @@ ipcMain.handle('printer:get-printers', async (event) => {
   try {
     const printers = await win.webContents.getPrintersAsync()
     return printers.map((p) => ({
-      name: p.name ?? p.deviceName ?? '',
-      deviceName: p.deviceName ?? '',
+      name: p.displayName || p.name || '',
+      deviceName: p.name || p.displayName || '',
       isDefault: !!p.isDefault,
     }))
   } catch {
@@ -279,4 +279,60 @@ ipcMain.handle('printer:print', (event, options) => {
       }
     )
   })
+})
+
+// ---------------------------------------------------------------------------
+// App update check (notify-only; no auto-install)
+// ---------------------------------------------------------------------------
+const UPDATE_MANIFEST_URL =
+  process.env.UPDATE_MANIFEST_URL ||
+  'https://raw.githubusercontent.com/benedictamankw18/Multi-Platform-Inventory-Management-System-with-RESTful-API-Backend/main/update-manifest.json'
+
+function compareSemver(a, b) {
+  const pa = String(a || '').trim().replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)
+  const pb = String(b || '').trim().replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)
+  const len = Math.max(pa.length, pb.length, 3)
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] || 0
+    const db = pb[i] || 0
+    if (da > db) return 1
+    if (da < db) return -1
+  }
+  return 0
+}
+
+ipcMain.handle('app:get-version', () => app.getVersion())
+
+ipcMain.handle('updates:check', async () => {
+  const current = app.getVersion()
+  try {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 10000)
+    const res = await net.fetch(UPDATE_MANIFEST_URL, { signal: controller.signal })
+    clearTimeout(timeout)
+    if (!res.ok) {
+      return { ok: false, current, message: `Update check failed (${res.status}).` }
+    }
+    const manifest = await res.json()
+    const entry = manifest?.desktop || {}
+    const latest = String(entry.version || '').trim()
+    const url = typeof entry.url === 'string' ? entry.url : ''
+    const notes = typeof entry.notes === 'string' ? entry.notes : ''
+    if (!latest) {
+      return { ok: false, current, message: 'Update manifest is missing desktop version.' }
+    }
+    const updateAvailable = compareSemver(latest, current) > 0
+    return {
+      ok: true,
+      current,
+      latest,
+      updateAvailable,
+      url,
+      notes,
+      checkedAt: new Date().toISOString(),
+      message: updateAvailable ? 'Update available.' : 'You are up to date.',
+    }
+  } catch (err) {
+    return { ok: false, current, message: 'Unable to check for updates. Check your internet connection.' }
+  }
 })

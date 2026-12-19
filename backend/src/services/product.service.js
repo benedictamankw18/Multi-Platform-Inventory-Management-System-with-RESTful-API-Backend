@@ -253,6 +253,7 @@ exports.updateProduct = async (productId, fields, actorId = null) => {
         changed_by: actorId,
         price_type: priceType,
         source: 'MANUAL',
+        branch_id: fields.branch_id || null,
       }).catch((e) => console.error('price history error', e.message));
     }
   }

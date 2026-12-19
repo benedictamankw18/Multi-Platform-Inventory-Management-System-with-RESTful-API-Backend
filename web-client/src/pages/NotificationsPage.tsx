@@ -8,7 +8,8 @@ import {
   deleteNotification,
   type NotificationItem,
 } from '../services/api'
-import { notifyNotificationsChanged } from '../hooks/useUnreadNotifications'
+import { notifyNotificationsChanged, ensureNotificationPermission } from '../hooks/useUnreadNotifications'
+import { registerWebPush } from '../services/pushNotifications'
 
 function relativeTime(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime()
@@ -53,6 +54,10 @@ export default function NotificationsPage() {
   const limit = 25
 
   const NOTIFICATION_TYPES = ['LOW_STOCK', 'SYNC_FAILURE', 'BRANCH_SHORTAGE', 'TRANSFER_REQUEST', 'OTHER', 'INFO', 'WARNING', 'ERROR', 'SUCCESS']
+  const [notifPermission, setNotifPermission] = useState<'default' | 'denied' | 'granted' | 'unsupported'>(() => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported'
+    return Notification.permission
+  })
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -154,6 +159,25 @@ export default function NotificationsPage() {
           <p className="page-subtitle">System notifications and alerts</p>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          {notifPermission !== 'granted' && notifPermission !== 'unsupported' && (
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={async () => {
+                const result = await ensureNotificationPermission()
+                setNotifPermission(result)
+                if (result === 'granted') {
+                  const push = await registerWebPush().catch(() => ({ ok: false as const, reason: 'register-failed' as const }))
+                  if (push.ok) toast('System/push notifications enabled', 'success')
+                  else toast('System notifications enabled (push subscription not fully configured)', 'success')
+                } else if (result === 'denied') {
+                  toast('System notifications are blocked in browser settings', 'error')
+                }
+              }}
+            >
+              Enable system notifications
+            </button>
+          )}
           {hasPermission('MANAGE_NOTIFICATIONS') && (
             <button type="button" className="btn btn--primary" onClick={() => navigate('/notifications/create')}>
               + Create

@@ -4,7 +4,7 @@ Mobile app: `mobile-client/` — Expo (React Native) + TypeScript, single codeba
 reusing the existing REST backend at `/api/v1` (default port `8040`).
 
 Navigation: **Expo Router**, routes in `src/app/`, non-route code outside it.
-API base URL: `EXPO_PUBLIC_API_BASE_URL` (fallback `http://localhost:8040/api/v1`).
+API base URL: `EXPO_PUBLIC_API_BASE_URL` (fallback `https://multi-platform-inventory-management.onrender.com/api/v1`).
 
 ## Milestone overview
 

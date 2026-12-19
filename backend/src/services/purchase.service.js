@@ -159,6 +159,7 @@ async function receivePurchase(id, receiverId) {
           source: 'PURCHASE',
           reference_type: 'PURCHASE',
           reference_id: po.po_id,
+          branch_id: po.branch_id || null,
           client,
         });
         await productRepo.updateProduct(item.product_id, { cost_price: newCost }, client);

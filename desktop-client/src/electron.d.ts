@@ -50,8 +50,25 @@ declare global {
     print(options?: { deviceName?: string; silent?: boolean }): Promise<PrintResult>
   }
 
+  interface UpdateCheckResult {
+    ok: boolean
+    current: string
+    latest?: string
+    updateAvailable?: boolean
+    url?: string
+    notes?: string
+    checkedAt?: string
+    message: string
+  }
+
+  interface InventoryUpdatesBridge {
+    getVersion(): Promise<string>
+    check(): Promise<UpdateCheckResult>
+  }
+
   interface Window {
     inventoryScanner?: InventoryScannerBridge
     inventoryPrinter?: InventoryPrinterBridge
+    inventoryUpdates?: InventoryUpdatesBridge
   }
 }

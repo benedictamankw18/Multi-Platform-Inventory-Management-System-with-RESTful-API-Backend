@@ -23,9 +23,10 @@ import {
 } from './secureTokens'
 
 /**
- * Suggested default — the effective build-time base URL (env var, with the
- * Android-emulator localhost mapping applied). Captured once, before any user
- * choice, so it stays the "factory default" even after connecting elsewhere.
+ * Suggested default — the effective base URL (env var when provided, otherwise
+ * the hosted demo API; env localhost URLs still get the Android-emulator
+ * mapping). Captured once, before any user choice, so it stays the "factory
+ * default" even after connecting elsewhere.
  */
 export const DEFAULT_SERVER_URL = getApiBaseUrl()
 

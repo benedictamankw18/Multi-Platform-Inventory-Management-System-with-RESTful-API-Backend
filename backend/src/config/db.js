@@ -40,7 +40,9 @@ function resolvePoolConfig() {
 //// const pool = new Pool(resolvePoolConfig());
 const poolConfig = resolvePoolConfig();
 
-if (process.env.NODE_ENV === "production") {
+const dbSsl = process.env.DB_SSL;
+const useSsl = dbSsl === 'true' || (dbSsl !== 'false' && process.env.NODE_ENV === 'production');
+if (useSsl) {
   poolConfig.ssl = { rejectUnauthorized: false };
 }
 

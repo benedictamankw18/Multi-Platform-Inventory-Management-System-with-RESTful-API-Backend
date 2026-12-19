@@ -194,7 +194,7 @@ export default function ConnectServerScreen() {
           hitSlop={8}
           disabled={checking || connecting}
         >
-          <Text style={styles.defaultLink}>Use default ({DEFAULT_SERVER_URL})</Text>
+          <Text style={styles.defaultLink}>Demo ({DEFAULT_SERVER_URL})</Text>
         </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>

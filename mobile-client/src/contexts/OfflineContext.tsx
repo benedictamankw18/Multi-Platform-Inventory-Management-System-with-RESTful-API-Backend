@@ -16,7 +16,11 @@ import { getMeta, outboxAll, outboxRetryFailed } from '../services/offlineStore'
 import { getAccessToken } from '../services/secureTokens'
 
 /** How often the app opportunistically syncs in the background. */
-const AUTO_SYNC_INTERVAL_MS = 60000
+const AUTO_SYNC_INTERVAL_MS = 5 * 60 * 1000
+/** Minimum gap between automatic sync attempts to avoid request bursts/timeouts. */
+const MIN_AUTO_SYNC_GAP_MS = 60 * 1000
+/** Minimum gap for foreground/reconnect triggered syncs. */
+const MIN_FORCED_SYNC_GAP_MS = 30 * 1000
 
 type OfflineContextValue = {
   isOnline: boolean
@@ -38,6 +42,8 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const [syncing, setSyncing] = useState(false)
   const [lastSyncResult, setLastSyncResult] = useState<{ processed: number; failed: number; remaining: number } | null>(null)
   const syncingRef = useRef(false)
+  const lastSyncAttemptAtRef = useRef(0)
+  const lastSyncSuccessAtRef = useRef(0)
 
   const refreshCounts = useCallback(async () => {
     try {
@@ -54,18 +60,28 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
    * just because there is nothing to authenticate with.
    */
   const runSync = useCallback(
-    async (retryFailed: boolean) => {
+    async (opts?: { retryFailed?: boolean; force?: boolean; minGapMs?: number }) => {
+      const retryFailed = opts?.retryFailed ?? false
+      const force = opts?.force ?? false
+      const minGapMs = opts?.minGapMs ?? (retryFailed ? MIN_FORCED_SYNC_GAP_MS : MIN_AUTO_SYNC_GAP_MS)
+
       if (syncingRef.current) return
+      const now = Date.now()
+      if (!force && now - lastSyncAttemptAtRef.current < minGapMs) return
+
       syncingRef.current = true
+      lastSyncAttemptAtRef.current = now
       try {
         const token = await getAccessToken()
         if (!token) return
         if (retryFailed) await outboxRetryFailed()
         const result = await drainOutbox(api)
         setLastSyncResult(result)
-        setLastSyncAt(new Date().toISOString())
+        const syncedAt = new Date().toISOString()
+        setLastSyncAt(syncedAt)
         await hydrateOfflineCache(api).catch(() => {})
         await refreshCounts()
+        lastSyncSuccessAtRef.current = Date.now()
       } finally {
         syncingRef.current = false
       }
@@ -74,7 +90,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   )
 
   // User-initiated / reconnect sync retries failed entries as well.
-  const syncNow = useCallback(() => runSync(true), [runSync])
+  const syncNow = useCallback(() => runSync({ retryFailed: true, minGapMs: MIN_FORCED_SYNC_GAP_MS }), [runSync])
 
   useEffect(() => {
     let mounted = true
@@ -94,27 +110,30 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       if (connected) {
         setIsOnline(true)
         // Reconnect is a natural retry point for entries that failed offline.
-        void syncNow()
+        void runSync({ retryFailed: true, minGapMs: MIN_FORCED_SYNC_GAP_MS })
       } else {
         setIsOnline(false)
       }
     })
 
     const appStateSub = AppState.addEventListener('change', (next) => {
-      if (next === 'active' && mounted) void syncNow()
+      if (next === 'active' && mounted) {
+        void runSync({ retryFailed: false, minGapMs: MIN_FORCED_SYNC_GAP_MS })
+      }
     })
 
+    // Slow probe: only hints connectivity; avoid frequent request bursts.
     const probeId = setInterval(() => {
       healthCheck().catch(() => {})
-    }, 10000)
+    }, 60000)
 
     // Auto-sync without user interaction. Runs without requeueing failed
     // entries so a permanently-rejected mutation cannot loop every minute.
     const autoSyncId = setInterval(() => {
-      void runSync(false)
+      void runSync({ retryFailed: false, minGapMs: MIN_AUTO_SYNC_GAP_MS })
     }, AUTO_SYNC_INTERVAL_MS)
 
-    void syncNow()
+    void runSync({ retryFailed: true, force: true })
 
     return () => {
       mounted = false

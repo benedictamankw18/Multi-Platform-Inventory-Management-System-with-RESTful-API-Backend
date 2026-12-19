@@ -70,6 +70,7 @@ services:
       DB_NAME: ${POSTGRES_DB:-multiplatforminventorysystem}
       DB_USER: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      DB_SSL: "false"
       REDIS_URL: redis://redis:6379
       ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:?set ACCESS_TOKEN_SECRET in .env}
       REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET:?set REFRESH_TOKEN_SECRET in .env}
@@ -88,6 +89,10 @@ services:
       Email_PASSWORD: ${Email_PASSWORD:-}
       Email_SECURE: ${Email_SECURE:-false}
       APP_URL: ${APP_URL:-}
+      PUSH_ENABLED: ${PUSH_ENABLED:-true}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}
     volumes:
       - uploads:/app/uploads
       - geoipdata:/app/data
@@ -118,6 +123,7 @@ services:
       DB_NAME: ${POSTGRES_DB:-multiplatforminventorysystem}
       DB_USER: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      DB_SSL: "false"
       REDIS_URL: redis://redis:6379
       QUEUE_WORKER_INTERVAL_MS: ${QUEUE_WORKER_INTERVAL_MS:-30000}
       QUEUE_MAX_RETRIES: ${QUEUE_MAX_RETRIES:-5}

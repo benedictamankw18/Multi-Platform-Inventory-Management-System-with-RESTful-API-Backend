@@ -13,6 +13,7 @@ import * as api from '@/services/api'
 import type { PriceHistoryEntry } from '@/services/api'
 import { PERMISSIONS } from '@/config/permissions'
 import { PermissionGate } from '@/components/PermissionGate'
+import { useAuth } from '@/contexts/AuthContext'
 import { useCurrency } from '@/hooks/useCurrency'
 import { colors, fontSize, radius, spacing } from '@/theme/theme'
 
@@ -36,6 +37,7 @@ function PriceHistoryScreen() {
   const params = useLocalSearchParams<{ product_id?: string | string[] }>()
   const initialProductId = Array.isArray(params.product_id) ? params.product_id[0] : params.product_id
   const { formatMoney } = useCurrency()
+  const { selectedBranch, branches } = useAuth()
 
   const [records, setRecords] = useState<PriceHistoryEntry[]>([])
   const [page, setPage] = useState(1)
@@ -46,6 +48,9 @@ function PriceHistoryScreen() {
   const [productSearch, setProductSearch] = useState('')
   const [suggestions, setSuggestions] = useState<{ product_id: string; product_name: string }[]>([])
   const [selectedProductId, setSelectedProductId] = useState(initialProductId ?? '')
+  // null = use the currently selected branch by default; '' = all branches; otherwise a specific id.
+  const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null)
+  const effectiveBranchId = selectedBranchId ?? selectedBranch?.branch_id ?? ''
 
   // Debounced product lookup for the filter. Suggestions are cleared in the
   // input handler (not here) so the effect body never calls setState directly.
@@ -68,8 +73,9 @@ function PriceHistoryScreen() {
   const load = useCallback(async () => {
     const query: Record<string, unknown> = { page, limit: PAGE_SIZE }
     if (selectedProductId) query.product_id = selectedProductId
+    if (effectiveBranchId) query.branch_id = effectiveBranchId
     return api.getPriceHistory(query)
-  }, [page, selectedProductId])
+  }, [page, selectedProductId, effectiveBranchId])
 
   useEffect(() => {
     let active = true
@@ -107,6 +113,7 @@ function PriceHistoryScreen() {
     setSelectedProductId('')
     setProductSearch('')
     setSuggestions([])
+    setSelectedBranchId('')
   }
 
   const isLastPage = records.length < PAGE_SIZE
@@ -139,9 +146,29 @@ function PriceHistoryScreen() {
             ))}
           </View>
         ) : null}
-        {selectedProductId ? (
+        <View style={styles.branchRow}>
+          <Pressable
+            style={[styles.branchChip, !effectiveBranchId && styles.branchChipActive]}
+            onPress={() => { setSelectedBranchId(''); setPage(1) }}
+          >
+            <Text style={[styles.branchChipText, !effectiveBranchId && styles.branchChipTextActive]}>All branches</Text>
+          </Pressable>
+          {branches.map((b) => {
+            const active = effectiveBranchId === b.branch_id
+            return (
+              <Pressable
+                key={b.branch_id}
+                style={[styles.branchChip, active && styles.branchChipActive]}
+                onPress={() => { setSelectedBranchId(b.branch_id); setPage(1) }}
+              >
+                <Text style={[styles.branchChipText, active && styles.branchChipTextActive]}>{b.branch_name}</Text>
+              </Pressable>
+            )
+          })}
+        </View>
+        {(selectedProductId || effectiveBranchId) ? (
           <Pressable style={styles.clearFilter} onPress={clearFilter}>
-            <Text style={styles.clearFilterText}>Clear filter</Text>
+            <Text style={styles.clearFilterText}>Clear filters</Text>
           </Pressable>
         ) : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -197,7 +224,7 @@ function PriceHistoryScreen() {
                   </Text>
                 </View>
                 <Text style={styles.meta}>
-                  {[item.price_type, item.source, item.changed_by_name].filter(Boolean).join(' • ') ||
+                  {[item.branch_name, item.price_type, item.source, item.changed_by_name].filter(Boolean).join(' • ') ||
                     '—'}
                 </Text>
               </View>
@@ -238,6 +265,18 @@ const styles = StyleSheet.create({
   suggestionText: { fontSize: fontSize.sm, color: colors.text },
   clearFilter: { paddingVertical: spacing.xs },
   clearFilterText: { fontSize: fontSize.sm, color: colors.primary, fontWeight: '600' },
+  branchRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  branchChip: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  branchChipActive: { borderColor: colors.primary, backgroundColor: colors.primary + '12' },
+  branchChipText: { fontSize: fontSize.sm, color: colors.textMuted, fontWeight: '600' },
+  branchChipTextActive: { color: colors.primary },
   error: { color: colors.danger, fontSize: fontSize.sm },
   loader: { marginTop: spacing.xl },
   listContent: { paddingHorizontal: spacing.md, paddingBottom: spacing.xl },

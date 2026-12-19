@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useCurrency } from '../contexts/BusinessSettingsContext'
+import { useAuth } from '../contexts/AuthContext'
 import { searchProducts, getPriceHistory } from '../services/api'
 
 interface PriceRecord {
@@ -16,33 +17,42 @@ interface PriceRecord {
   source: string | null
   reference_type: string | null
   reference_id: string | null
+  branch_id: string | null
+  branch_name: string | null
 }
 
 export default function PriceHistoryPage() {
   const { formatCurrency } = useCurrency()
+  const { selectedBranch, branches } = useAuth()
   const [records, setRecords] = useState<PriceRecord[]>([])
   const [products, setProducts] = useState<Array<{ product_id: string; product_name: string }>>([])
   const [productSearch, setProductSearch] = useState('')
   const [selectedProductId, setSelectedProductId] = useState('')
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(selectedBranch?.branch_id ?? '')
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const limit = 50
+
+  useEffect(() => {
+    if (selectedBranch?.branch_id) setSelectedBranchId(selectedBranch.branch_id)
+  }, [selectedBranch?.branch_id])
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
       const params: Record<string, unknown> = { page, limit }
       if (selectedProductId) params.product_id = selectedProductId
+      if (selectedBranchId) params.branch_id = selectedBranchId
       const res = await getPriceHistory(params)
       setRecords(Array.isArray(res?.data) ? res.data : [])
     } catch {
       setRecords([])
     }
     setLoading(false)
-  }, [page, selectedProductId])
+  }, [page, selectedProductId, selectedBranchId])
 
   useEffect(() => { load() }, [load])
-  useEffect(() => { setPage(1) }, [selectedProductId])
+  useEffect(() => { setPage(1) }, [selectedProductId, selectedBranchId])
 
   const handleProductSearch = useCallback(async (q: string) => {
     setProductSearch(q)
@@ -76,8 +86,19 @@ export default function PriceHistoryPage() {
               </div>
             )}
           </div>
-          {selectedProductId && (
-            <button type="button" className="btn btn--ghost" onClick={() => { setSelectedProductId(''); setProductSearch('') }}>Clear filter</button>
+          <select
+            className="input"
+            value={selectedBranchId}
+            onChange={(e) => setSelectedBranchId(e.target.value)}
+            style={{ width: '100%', maxWidth: 260 }}
+          >
+            <option value="">All branches</option>
+            {branches.map((b) => (
+              <option key={b.branch_id} value={b.branch_id}>{b.branch_name}</option>
+            ))}
+          </select>
+          {(selectedProductId || selectedBranchId) && (
+            <button type="button" className="btn btn--ghost" onClick={() => { setSelectedProductId(''); setProductSearch(''); setSelectedBranchId('') }}>Clear filters</button>
           )}
         </div>
 
@@ -86,6 +107,7 @@ export default function PriceHistoryPage() {
             <thead>
               <tr>
                 <th>Product</th>
+                <th>Branch</th>
                 <th>Date</th>
                 <th style={{ textAlign: 'right' }}>Old Price</th>
                 <th style={{ textAlign: 'right' }}>New Price</th>
@@ -97,9 +119,9 @@ export default function PriceHistoryPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr key="loading"><td colSpan={8}><div className="empty-state"><div className="skeleton skeleton--row" /><div className="skeleton skeleton--row" /></div></td></tr>
+                <tr key="loading"><td colSpan={9}><div className="empty-state"><div className="skeleton skeleton--row" /><div className="skeleton skeleton--row" /></div></td></tr>
               ) : records.length === 0 ? (
-                <tr key="empty"><td colSpan={8}><div className="empty-state"><p>No price history found.</p></div></td></tr>
+                <tr key="empty"><td colSpan={9}><div className="empty-state"><p>No price history found.</p></div></td></tr>
               ) : records.map((r) => (
                 <tr key={r.price_history_id}>
                   <td>
@@ -112,6 +134,7 @@ export default function PriceHistoryPage() {
                       <span>{r.product_name || r.product_id.slice(0, 8)}</span>
                     </div>
                   </td>
+                  <td>{r.branch_name || '—'}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{new Date(r.created_at).toLocaleString()}</td>
                   <td style={{ textAlign: 'right' }}>{formatCurrency(r.old_price)}</td>
                   <td style={{ textAlign: 'right' }}>{formatCurrency(r.new_price)}</td>

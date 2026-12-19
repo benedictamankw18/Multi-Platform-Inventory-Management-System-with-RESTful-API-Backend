@@ -32,6 +32,10 @@ export default function SystemSettingsPage() {
   const [printerBusy, setPrinterBusy] = useState(false)
   const [printerMsg, setPrinterMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
+  const [appVersion, setAppVersion] = useState('')
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null)
+  const [updateBusy, setUpdateBusy] = useState(false)
+
   const refreshDevices = useCallback(async () => {
     const bridge = window.inventoryScanner
     if (!bridge) return
@@ -89,6 +93,26 @@ export default function SystemSettingsPage() {
     })()
   }, [])
 
+  useEffect(() => {
+    const updates = window.inventoryUpdates
+    if (!updates) return
+    updates.getVersion().then(setAppVersion).catch(() => {})
+  }, [])
+
+  const handleCheckUpdates = async () => {
+    const updates = window.inventoryUpdates
+    if (!updates) return
+    setUpdateBusy(true)
+    try {
+      const res = await updates.check()
+      setUpdateResult(res)
+      if (res.current) setAppVersion(res.current)
+    } catch {
+      setUpdateResult({ ok: false, current: appVersion, message: 'Unable to check for updates.' })
+    }
+    setUpdateBusy(false)
+  }
+
   const handleSavePrinter = async () => {
     setPrinterBusy(true)
     setPrinterMsg(null)
@@ -114,7 +138,7 @@ export default function SystemSettingsPage() {
         setSelectedPrinter('')
         setSilentMode(true)
       }
-      setPrinterMsg({ type: 'success', text: 'Printer settings cleared — uses the system default printer with the print dialog.' })
+      setPrinterMsg({ type: 'success', text: 'Printer settings cleared — uses the system default printer in silent mode.' })
     } catch {
       setPrinterMsg({ type: 'error', text: 'Failed to clear printer settings.' })
     }
@@ -310,6 +334,58 @@ export default function SystemSettingsPage() {
                   — using {scannerState.device.vid.toString(16).padStart(4, '0')}:{scannerState.device.pid.toString(16).padStart(4, '0')}
                 </span>
               )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="glass-card" style={{ marginBottom: 'var(--space-4)' }}>
+        <h3 style={{ marginBottom: 4 }}>App Updates</h3>
+        <p className="page-subtitle" style={{ marginBottom: 'var(--space-3)' }}>
+          Check for a newer version of Inventory Manager.
+        </p>
+
+        {!window.inventoryUpdates ? (
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+            Update checks are only available in the desktop app.
+          </p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', maxWidth: 560 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13 }}>
+              <span style={{ color: 'var(--text-secondary)' }}>Current version:</span>
+              <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{appVersion || '...'}</span>
+            </div>
+
+            {updateResult && (
+              <div
+                className={`alert alert--${!updateResult.ok ? 'error' : updateResult.updateAvailable ? 'warning' : 'success'}`}
+                style={{ margin: 0, color: !updateResult.ok ? '#b91c1c' : updateResult.updateAvailable ? '#92400e' : '#166534' }}
+              >
+                <div>{updateResult.message}</div>
+                {updateResult.ok && updateResult.latest && (
+                  <div style={{ marginTop: 4, fontSize: 12 }}>
+                    Latest: <strong>{updateResult.latest}</strong>
+                    {updateResult.checkedAt ? ` · Checked ${new Date(updateResult.checkedAt).toLocaleString()}` : ''}
+                  </div>
+                )}
+                {updateResult.updateAvailable && updateResult.url ? (
+                  <div style={{ marginTop: 8 }}>
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--sm"
+                      onClick={() => window.open(updateResult.url!, '_blank', 'noopener,noreferrer')}
+                    >
+                      Download update
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="btn btn--primary" onClick={handleCheckUpdates} disabled={updateBusy}>
+                {updateBusy ? 'Checking...' : 'Check for updates'}
+              </button>
             </div>
           </div>
         )}

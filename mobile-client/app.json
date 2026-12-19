@@ -18,6 +18,12 @@
       "expo-sqlite",
       "expo-sharing",
       [
+        "expo-notifications",
+        {
+          "color": "#2563EB"
+        }
+      ],
+      [
         "expo-camera",
         {
           "cameraPermission": "Allow $(PRODUCT_NAME) to scan product barcodes with the camera.",
