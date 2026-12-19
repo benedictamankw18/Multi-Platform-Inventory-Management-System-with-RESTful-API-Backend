@@ -49,3 +49,12 @@ contextBridge.exposeInMainWorld('inventoryPrinter', {
     return ipcRenderer.invoke('printer:print', options)
   },
 })
+
+contextBridge.exposeInMainWorld('inventoryUpdates', {
+  getVersion() {
+    return ipcRenderer.invoke('app:get-version')
+  },
+  check() {
+    return ipcRenderer.invoke('updates:check')
+  },
+})

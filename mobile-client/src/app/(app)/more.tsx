@@ -1,16 +1,44 @@
 import { useState } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { router } from 'expo-router'
 import { Feather } from '@expo/vector-icons'
 import { useAuth } from '@/contexts/AuthContext'
 import { useServerConfig } from '@/contexts/ServerConfigContext'
 import { PERMISSIONS } from '@/config/permissions'
 import { colors, fontSize, radius, spacing } from '@/theme/theme'
+import { checkForAppUpdate, getCurrentAppVersion, type AppUpdateResult } from '@/services/appUpdate'
 
 export default function MoreScreen() {
   const { user, selectedBranch, hasPermission, logout } = useAuth()
   const { serverUrl } = useServerConfig()
   const [signingOut, setSigningOut] = useState(false)
+  const [updateBusy, setUpdateBusy] = useState(false)
+  const [updateResult, setUpdateResult] = useState<AppUpdateResult | null>(null)
+  const appVersion = getCurrentAppVersion()
+
+  async function onCheckUpdates() {
+    setUpdateBusy(true)
+    try {
+      const res = await checkForAppUpdate()
+      setUpdateResult(res)
+      if (res.updateAvailable && res.url) {
+        Alert.alert(
+          'Update available',
+          `Version ${res.latest} is available (current ${res.current}).`,
+          [
+            { text: 'Later', style: 'cancel' },
+            { text: 'Download', onPress: () => { void Linking.openURL(res.url!) } },
+          ],
+        )
+      } else if (res.ok) {
+        Alert.alert('Up to date', `You are on the latest version (${res.current}).`)
+      } else {
+        Alert.alert('Update check failed', res.message)
+      }
+    } finally {
+      setUpdateBusy(false)
+    }
+  }
 
   async function onSignOut() {
     setSigningOut(true)
@@ -140,6 +168,31 @@ export default function MoreScreen() {
             </Text>
           </View>
           <Feather name="server" size={20} color={colors.textMuted} />
+        </Pressable>
+      </View>
+
+      <View style={[styles.card, { marginTop: spacing.md }]}>
+        <View style={styles.row}>
+          <Text style={styles.rowLabel}>App version</Text>
+          <Text style={styles.rowValue}>{appVersion}</Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Check for updates"
+          accessibilityHint="Checks if a newer app version is available"
+          style={({ pressed }) => [styles.linkRow, pressed && styles.pressedTint]}
+          onPress={onCheckUpdates}
+          disabled={updateBusy}
+        >
+          <View style={styles.linkText}>
+            <Text style={styles.linkLabel}>{updateBusy ? 'Checking for updates...' : 'Check for updates'}</Text>
+            <Text style={styles.linkHint}>
+              {updateResult?.ok
+                ? (updateResult.updateAvailable ? `Update available: ${updateResult.latest}` : `Up to date (checked ${new Date(updateResult.checkedAt || '').toLocaleTimeString()})`)
+                : updateResult?.message || 'Tap to check for a newer version'}
+            </Text>
+          </View>
+          {updateBusy ? <ActivityIndicator color={colors.primary} /> : <Feather name="download-cloud" size={20} color={colors.textMuted} />}
         </Pressable>
       </View>
 
