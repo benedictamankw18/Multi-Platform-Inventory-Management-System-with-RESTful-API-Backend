@@ -16,7 +16,11 @@ function handleError(res, err) {
 
 exports.createProduct = async (req, res) => {
   try {
-    const created = await productService.createProduct(req.body, req.user && req.user.sub);
+    const branchId = req.body.branchId || req.body.branch_id || (req.user && (req.user.branch_id || req.user.branchId)) || null;
+    const payload = branchId && !req.body.branch_id && !req.body.branchId
+      ? { ...req.body, branch_id: branchId }
+      : req.body;
+    const created = await productService.createProduct(payload, req.user && req.user.sub);
     return res.status(201).json({ product: created });
   } catch (err) {
     return handleError(res, err);
@@ -51,7 +55,11 @@ exports.getProductById = async (req, res) => {
 
 exports.updateProduct = async (req, res) => {
   try {
-    const updated = await productService.updateProduct(req.params.productId, req.body, req.user && req.user.sub);
+    const branchId = req.body.branchId || req.body.branch_id || (req.user && (req.user.branch_id || req.user.branchId)) || null;
+    const payload = branchId && !req.body.branch_id && !req.body.branchId
+      ? { ...req.body, branch_id: branchId }
+      : req.body;
+    const updated = await productService.updateProduct(req.params.productId, payload, req.user && req.user.sub);
     return res.status(200).json({ product: updated });
   } catch (err) {
     return handleError(res, err);
