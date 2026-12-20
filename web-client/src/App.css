@@ -1271,3 +1271,104 @@ tbody tr:hover {
   .label-print-sheet .label { border: none; }
   @page { size: auto; margin: 0; }
 }
+
+/* ---- 3D motion ---- */
+.auth-shell,
+.splash-screen {
+  perspective: 1200px;
+}
+
+.splash-card,
+.login-card,
+.auth-hero {
+  transform-style: preserve-3d;
+  transform-origin: center;
+  animation: card-enter-3d 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transition: transform 240ms ease, box-shadow 240ms ease;
+}
+
+.splash-card:hover,
+.login-card:hover {
+  transform: rotateX(2deg) rotateY(-3deg) translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.splash-orbit {
+  transform-style: preserve-3d;
+  animation: orbit-3d 8s linear infinite;
+}
+
+.splash-orbit span {
+  animation: pulse-3d 2.8s ease-in-out infinite;
+}
+
+.splash-orbit span:nth-child(2) { animation-delay: 0.2s; }
+.splash-orbit span:nth-child(3) { animation-delay: 0.4s; }
+
+.brand-mark {
+  transform-style: preserve-3d;
+  animation: brand-float-3d 5s ease-in-out infinite;
+}
+
+.brand-mark__layer--top {
+  animation: brand-layer-3d 5s ease-in-out infinite;
+}
+
+.splash-logo {
+  animation: logo-float-3d 5s ease-in-out infinite;
+}
+
+@keyframes card-enter-3d {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateX(8deg) translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(900px) rotateX(0) translateY(0) scale(1);
+  }
+}
+
+@keyframes orbit-3d {
+  from { transform: rotateX(8deg) rotateY(0deg); }
+  to { transform: rotateX(8deg) rotateY(360deg); }
+}
+
+@keyframes pulse-3d {
+  0%, 100% { transform: scale3d(1, 1, 1) translateZ(0); opacity: 0.3; }
+  50% { transform: scale3d(1.08, 1.08, 1.08) translateZ(12px); opacity: 1; }
+}
+
+@keyframes brand-float-3d {
+  0%, 100% { transform: translateY(0) rotateY(-4deg); }
+  50% { transform: translateY(-5px) rotateY(5deg); }
+}
+
+@keyframes brand-layer-3d {
+  0%, 100% { transform: rotate(45deg) rotateY(0deg); }
+  50% { transform: rotate(45deg) rotateY(16deg); }
+}
+
+@keyframes logo-float-3d {
+  0%, 100% { transform: translateY(0) rotateY(-4deg); }
+  50% { transform: translateY(-5px) rotateY(5deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-card,
+  .login-card,
+  .auth-hero,
+  .splash-orbit,
+  .splash-orbit span,
+  .brand-mark,
+  .brand-mark__layer--top,
+  .splash-logo {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .splash-card:hover,
+  .login-card:hover {
+    transform: none;
+  }
+}
