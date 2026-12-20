@@ -57,4 +57,36 @@ contextBridge.exposeInMainWorld('inventoryUpdates', {
   check() {
     return ipcRenderer.invoke('updates:check')
   },
+  download() {
+    return ipcRenderer.invoke('updates:download')
+  },
+  install() {
+    return ipcRenderer.invoke('updates:install')
+  },
+  onStatus(callback) {
+    const listener = (_event, payload) => {
+      if (typeof callback === 'function') callback(payload)
+    }
+    ipcRenderer.on('updates:status', listener)
+    return () => ipcRenderer.removeListener('updates:status', listener)
+  },
+})
+
+contextBridge.exposeInMainWorld('inventoryNotifications', {
+  startWorker(payload) {
+    return ipcRenderer.invoke('notifications:start-worker', payload)
+  },
+  stopWorker() {
+    return ipcRenderer.invoke('notifications:stop-worker')
+  },
+  checkNow() {
+    return ipcRenderer.invoke('notifications:check-now')
+  },
+  onOpen(callback) {
+    const listener = () => {
+      if (typeof callback === 'function') callback()
+    }
+    ipcRenderer.on('notifications:open', listener)
+    return () => ipcRenderer.removeListener('notifications:open', listener)
+  },
 })

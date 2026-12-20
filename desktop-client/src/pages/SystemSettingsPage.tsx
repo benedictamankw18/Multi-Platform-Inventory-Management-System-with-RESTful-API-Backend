@@ -35,6 +35,7 @@ export default function SystemSettingsPage() {
   const [appVersion, setAppVersion] = useState('')
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null)
   const [updateBusy, setUpdateBusy] = useState(false)
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatusPayload | null>(null)
 
   const refreshDevices = useCallback(async () => {
     const bridge = window.inventoryScanner
@@ -97,6 +98,8 @@ export default function SystemSettingsPage() {
     const updates = window.inventoryUpdates
     if (!updates) return
     updates.getVersion().then(setAppVersion).catch(() => {})
+    const unsub = updates.onStatus?.((payload) => setUpdateStatus(payload))
+    return () => { if (typeof unsub === 'function') unsub() }
   }, [])
 
   const handleCheckUpdates = async () => {
@@ -369,16 +372,45 @@ export default function SystemSettingsPage() {
                   </div>
                 )}
                 {updateResult.updateAvailable && updateResult.url ? (
-                  <div style={{ marginTop: 8 }}>
+                  <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     <button
                       type="button"
-                      className="btn btn--primary btn--sm"
+                      className="btn btn--ghost btn--sm"
                       onClick={() => window.open(updateResult.url!, '_blank', 'noopener,noreferrer')}
                     >
-                      Download update
+                      Open download page
                     </button>
+                    {updateResult.autoUpdate ? (
+                      <button
+                        type="button"
+                        className="btn btn--primary btn--sm"
+                        onClick={() => window.inventoryUpdates?.download()}
+                      >
+                        Download & install
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
+              </div>
+            )}
+
+            {updateStatus && (
+              <div className="alert alert--info" style={{ margin: 0, color: '#1e40af' }}>
+                <div>
+                  {updateStatus.state === 'checking' && 'Checking for updates...'}
+                  {updateStatus.state === 'available' && `Update ${updateStatus.version || ''} available. Downloading...`}
+                  {updateStatus.state === 'up-to-date' && 'No update available (auto-updater).'}
+                  {updateStatus.state === 'downloading' && `Downloading update... ${updateStatus.percent ?? 0}%`}
+                  {updateStatus.state === 'downloaded' && `Update ${updateStatus.version || ''} downloaded.`}
+                  {updateStatus.state === 'error' && `Update error: ${updateStatus.message || 'Unknown error'}`}
+                </div>
+                {updateStatus.state === 'downloaded' && (
+                  <div style={{ marginTop: 8 }}>
+                    <button type="button" className="btn btn--primary btn--sm" onClick={() => window.inventoryUpdates?.install()}>
+                      Restart and install
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 

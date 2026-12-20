@@ -5,6 +5,8 @@ import api from '@/services/api'
 
 let configured = false
 
+export const ANDROID_NOTIFICATION_CHANNEL_ID = 'alerts'
+
 export async function configureSystemNotifications() {
   if (configured) return
   configured = true
@@ -12,7 +14,7 @@ export async function configureSystemNotifications() {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowAlert: true,
-      shouldPlaySound: false,
+      shouldPlaySound: true,
       shouldSetBadge: false,
       shouldShowBanner: true,
       shouldShowList: true,
@@ -20,9 +22,13 @@ export async function configureSystemNotifications() {
   })
 
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'Default',
-      importance: Notifications.AndroidImportance.DEFAULT,
+    await Notifications.setNotificationChannelAsync(ANDROID_NOTIFICATION_CHANNEL_ID, {
+      name: 'Alerts',
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: 'default',
+      enableVibrate: true,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#2563EB',
     })
   }
 }
@@ -90,7 +96,12 @@ export async function presentSystemNotification(title: string, body: string) {
   }
 
   await Notifications.scheduleNotificationAsync({
-    content: { title, body, sound: false },
+    content: {
+      title,
+      body,
+      sound: 'default',
+      ...(Platform.OS === 'android' ? { channelId: ANDROID_NOTIFICATION_CHANNEL_ID } : {}),
+    },
     trigger: null,
   })
 }

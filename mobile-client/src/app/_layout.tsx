@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
@@ -5,8 +6,13 @@ import { AuthProvider } from '@/contexts/AuthContext'
 import { BusinessProvider } from '@/contexts/BusinessContext'
 import { OfflineProvider } from '@/contexts/OfflineContext'
 import { ServerConfigProvider } from '@/contexts/ServerConfigContext'
+import { checkAndApplyOtaUpdate } from '@/services/appUpdate'
 
 export default function RootLayout() {
+  useEffect(() => {
+    // Auto-check OTA update (JS/assets). No-op in dev or when updates are disabled.
+    void checkAndApplyOtaUpdate()
+  }, [])
   return (
     <SafeAreaProvider>
       {/* ServerConfigProvider sits above AuthProvider so the API base URL is

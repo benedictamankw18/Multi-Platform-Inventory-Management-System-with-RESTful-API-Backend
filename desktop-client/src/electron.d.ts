@@ -59,16 +59,37 @@ declare global {
     notes?: string
     checkedAt?: string
     message: string
+    autoUpdate?: boolean
+  }
+
+  interface UpdateStatusPayload {
+    state: 'checking' | 'available' | 'up-to-date' | 'downloading' | 'downloaded' | 'error'
+    version?: string
+    percent?: number
+    transferred?: number
+    total?: number
+    message?: string
   }
 
   interface InventoryUpdatesBridge {
     getVersion(): Promise<string>
     check(): Promise<UpdateCheckResult>
+    download(): Promise<{ ok: boolean; message?: string }>
+    install(): Promise<{ ok: boolean; message?: string }>
+    onStatus(callback: (payload: UpdateStatusPayload) => void): () => void
+  }
+
+  interface InventoryNotificationsBridge {
+    startWorker(payload: { baseUrl: string; token: string }): Promise<{ ok: boolean }>
+    stopWorker(): Promise<{ ok: boolean }>
+    checkNow(): Promise<{ ok: boolean }>
+    onOpen(callback: () => void): () => void
   }
 
   interface Window {
     inventoryScanner?: InventoryScannerBridge
     inventoryPrinter?: InventoryPrinterBridge
     inventoryUpdates?: InventoryUpdatesBridge
+    inventoryNotifications?: InventoryNotificationsBridge
   }
 }
