@@ -1,20 +1,33 @@
 import { useState } from 'react'
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { router } from 'expo-router'
 import { Feather } from '@expo/vector-icons'
 import { useAuth } from '@/contexts/AuthContext'
 import { useServerConfig } from '@/contexts/ServerConfigContext'
 import { PERMISSIONS } from '@/config/permissions'
 import { colors, fontSize, radius, spacing } from '@/theme/theme'
-import { checkForAppUpdate, getCurrentAppVersion, type AppUpdateResult } from '@/services/appUpdate'
+import { checkForAppUpdate, downloadAndInstallApk, getCurrentAppVersion, type AppUpdateResult } from '@/services/appUpdate'
 
 export default function MoreScreen() {
   const { user, selectedBranch, hasPermission, logout } = useAuth()
   const { serverUrl } = useServerConfig()
   const [signingOut, setSigningOut] = useState(false)
   const [updateBusy, setUpdateBusy] = useState(false)
+  const [updateProgress, setUpdateProgress] = useState<number | null>(null)
   const [updateResult, setUpdateResult] = useState<AppUpdateResult | null>(null)
   const appVersion = getCurrentAppVersion()
+
+  async function onInstallUpdate(url: string) {
+    setUpdateBusy(true)
+    setUpdateProgress(0)
+    try {
+      const res = await downloadAndInstallApk(url, setUpdateProgress)
+      if (!res.ok) Alert.alert('Update install failed', res.message)
+    } finally {
+      setUpdateBusy(false)
+      setUpdateProgress(null)
+    }
+  }
 
   async function onCheckUpdates() {
     setUpdateBusy(true)
@@ -22,13 +35,17 @@ export default function MoreScreen() {
       const res = await checkForAppUpdate()
       setUpdateResult(res)
       if (res.updateAvailable && res.url) {
+        const buttons: { text: string; style?: 'cancel'; onPress?: () => void }[] = [
+          { text: 'Later', style: 'cancel' },
+        ]
+        if (Platform.OS === 'android') {
+          buttons.push({ text: 'Download & install', onPress: () => { void onInstallUpdate(res.url!) } })
+        }
+        buttons.push({ text: 'Open download', onPress: () => { void Linking.openURL(res.url!) } })
         Alert.alert(
           'Update available',
-          `Version ${res.latest} is available (current ${res.current}).`,
-          [
-            { text: 'Later', style: 'cancel' },
-            { text: 'Download', onPress: () => { void Linking.openURL(res.url!) } },
-          ],
+          `Version ${res.latest} is available (current ${res.current}).${Platform.OS === 'android' ? '\n\nAndroid may ask you to allow installs from this app.' : ''}`,
+          buttons,
         )
       } else if (res.ok) {
         Alert.alert('Up to date', `You are on the latest version (${res.current}).`)
@@ -185,7 +202,7 @@ export default function MoreScreen() {
           disabled={updateBusy}
         >
           <View style={styles.linkText}>
-            <Text style={styles.linkLabel}>{updateBusy ? 'Checking for updates...' : 'Check for updates'}</Text>
+            <Text style={styles.linkLabel}>{updateBusy ? (updateProgress !== null ? `Downloading update... ${updateProgress}%` : 'Checking for updates...') : 'Check for updates'}</Text>
             <Text style={styles.linkHint}>
               {updateResult?.ok
                 ? (updateResult.updateAvailable ? `Update available: ${updateResult.latest}` : `Up to date (checked ${new Date(updateResult.checkedAt || '').toLocaleTimeString()})`)

@@ -1,4 +1,8 @@
 import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as IntentLauncher from 'expo-intent-launcher';
+import { Linking, Platform } from 'react-native';
 
 export type AppUpdateResult = {
   ok: boolean;
@@ -77,5 +81,67 @@ export async function checkForAppUpdate(): Promise<AppUpdateResult> {
     };
   } catch {
     return { ok: false, current, message: 'Unable to check for updates. Check your internet connection.' };
+  }
+}
+
+export async function checkAndApplyOtaUpdate(): Promise<{ checked: boolean; updated: boolean; message: string }> {
+  try {
+    if (__DEV__ || !Updates.isEnabled) {
+      return { checked: false, updated: false, message: 'OTA updates are disabled in development.' };
+    }
+    const result = await Updates.checkForUpdateAsync();
+    if (!result.isAvailable) {
+      return { checked: true, updated: false, message: 'No OTA update available.' };
+    }
+    await Updates.fetchUpdateAsync();
+    await Updates.reloadAsync();
+    return { checked: true, updated: true, message: 'OTA update applied.' };
+  } catch (e: any) {
+    return { checked: false, updated: false, message: e?.message || 'OTA update failed.' };
+  }
+}
+
+export async function downloadAndInstallApk(url: string, onProgress?: (percent: number) => void): Promise<{ ok: boolean; message: string }> {
+  if (!url) return { ok: false, message: 'No download URL provided.' };
+
+  if (Platform.OS !== 'android') {
+    await Linking.openURL(url);
+    return { ok: true, message: 'Opened download URL.' };
+  }
+
+  try {
+    const fileUri = `${FileSystem.cacheDirectory}inventory-manager-update.apk`;
+    const downloadResumable = FileSystem.createDownloadResumable(
+      url,
+      fileUri,
+      {},
+      (progress) => {
+        const total = progress.totalBytesExpectedToWrite || 0;
+        if (total > 0 && onProgress) {
+          onProgress(Math.round((progress.totalBytesWritten / total) * 100));
+        }
+      },
+    );
+
+    const result = await downloadResumable.downloadAsync();
+    const uri = result?.uri || fileUri;
+
+    // Convert to content URI for the package installer.
+    const contentUri = await FileSystem.getContentUriAsync(uri);
+    await IntentLauncher.startActivityAsync('android.intent.action.INSTALL_PACKAGE', {
+      data: contentUri,
+      flags: 1, // FLAG_GRANT_READ_URI_PERMISSION
+      type: 'application/vnd.android.package-archive',
+    });
+
+    return { ok: true, message: 'Installer opened.' };
+  } catch (e: any) {
+    // Fallback: open URL in browser if direct install fails.
+    try {
+      await Linking.openURL(url);
+      return { ok: true, message: 'Opened download URL in browser.' };
+    } catch {
+      return { ok: false, message: e?.message || 'Failed to download/install update.' };
+    }
   }
 }

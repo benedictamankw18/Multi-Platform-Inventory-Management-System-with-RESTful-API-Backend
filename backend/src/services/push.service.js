@@ -47,7 +47,9 @@ async function sendToTargets(targets, payload) {
         title: payload.title,
         body: payload.body,
         data: payload.data || {},
-        sound: null,
+        sound: 'default',
+        priority: 'high',
+        channelId: 'alerts',
       });
     } else if (target.platform === 'web_push' && target.subscription) {
       webTargets.push(target);

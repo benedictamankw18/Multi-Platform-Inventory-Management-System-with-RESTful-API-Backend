@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell, ipcMain, net } from 'electron'
+import { app, BrowserWindow, shell, ipcMain, net, Notification, Tray, Menu, nativeImage } from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
@@ -6,6 +6,13 @@ import { createRequire } from 'node:module'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const require = createRequire(import.meta.url)
 const { createHidScanner } = require('./hid-scanner.cjs')
+let autoUpdater = null
+try {
+  // electron-updater is CJS; load via createRequire from ESM main.
+  ({ autoUpdater } = require('electron-updater'))
+} catch {
+  autoUpdater = null
+}
 
 const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL ?? 'http://localhost:5173'
 const isDev = !app.isPackaged
@@ -85,6 +92,9 @@ function attachBurstScanner(win, scannerState) {
 }
 
 function createWindow() {
+  const existing = getMainWindow()
+  if (existing) return existing
+
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -104,6 +114,13 @@ function createWindow() {
 
   win.once('ready-to-show', () => win.show())
 
+  // Keep app running in tray for background notification polling.
+  win.on('close', (e) => {
+    if (isQuitting) return
+    e.preventDefault()
+    win.hide()
+  })
+
   // Open external links in the system browser instead of the app window
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http://') || url.startsWith('https://')) {
@@ -120,6 +137,8 @@ function createWindow() {
   } else {
     win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
   }
+
+  return win
 }
 
 // Per-window scanner state + HID scanner.
@@ -148,15 +167,25 @@ function initHidScanner() {
 app.whenReady().then(() => {
   loadPrinterConfig()
   initHidScanner()
+  setupAutoUpdater()
+  ensureTray()
   createWindow()
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    const win = getMainWindow()
+    if (win) showMainWindow()
+    else createWindow()
   })
 })
 
+app.on('before-quit', () => {
+  isQuitting = true
+  stopNotificationWorker()
+})
+
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
+  // Keep process alive for tray/background notification worker.
+  if (process.platform === 'darwin') return
 })
 
 // ---- Scanner IPC -----------------------------------------------------------
@@ -282,7 +311,132 @@ ipcMain.handle('printer:print', (event, options) => {
 })
 
 // ---------------------------------------------------------------------------
-// App update check (notify-only; no auto-install)
+// Background notification worker (runs while app is running, including tray)
+// ---------------------------------------------------------------------------
+let notificationWorker = {
+  timer: null,
+  baseUrl: '',
+  token: '',
+  seenIds: new Set(),
+  seeded: false,
+  checking: false,
+}
+let tray = null
+let isQuitting = false
+
+function getMainWindow() {
+  return BrowserWindow.getAllWindows()[0] || null
+}
+
+function showMainWindow() {
+  const win = getMainWindow() || createWindow()
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+  return win
+}
+
+function stopNotificationWorker() {
+  if (notificationWorker.timer) clearInterval(notificationWorker.timer)
+  notificationWorker.timer = null
+  notificationWorker.baseUrl = ''
+  notificationWorker.token = ''
+  notificationWorker.seenIds = new Set()
+  notificationWorker.seeded = false
+  notificationWorker.checking = false
+}
+
+async function checkDesktopNotifications() {
+  const { baseUrl, token } = notificationWorker
+  if (!baseUrl || !token || notificationWorker.checking) return
+  notificationWorker.checking = true
+  try {
+    const url = `${String(baseUrl).replace(/\/+$/, '')}/notifications?isRead=false&limit=50`
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 10000)
+    const res = await net.fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    })
+    clearTimeout(timeout)
+    if (!res.ok) return
+    const payload = await res.json().catch(() => null)
+    const arr = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : []
+    const ids = arr.map((n) => n?.notification_id).filter((id) => typeof id === 'string' && id)
+    if (!notificationWorker.seeded) {
+      notificationWorker.seenIds = new Set(ids)
+      notificationWorker.seeded = true
+      return
+    }
+    for (const item of arr) {
+      const id = item?.notification_id
+      if (!id || notificationWorker.seenIds.has(id)) continue
+      notificationWorker.seenIds.add(id)
+      const title = String(item?.title || 'New notification').trim() || 'New notification'
+      const body = String(item?.message || 'You have a new notification.').trim() || 'You have a new notification.'
+      const mainWin = getMainWindow()
+      if (mainWin && mainWin.isVisible() && mainWin.isFocused()) {
+        continue
+      }
+      try {
+        const n = new Notification({ title, body, silent: false })
+        n.on('click', () => {
+          const win = showMainWindow()
+          win.webContents.send('notifications:open')
+        })
+        n.show()
+      } catch {
+        // ignore notification errors
+      }
+    }
+  } catch {
+    // ignore transient polling errors
+  } finally {
+    notificationWorker.checking = false
+  }
+}
+
+function startNotificationWorker({ baseUrl, token }) {
+  stopNotificationWorker()
+  notificationWorker.baseUrl = String(baseUrl || '')
+  notificationWorker.token = String(token || '')
+  if (!notificationWorker.baseUrl || !notificationWorker.token) return { ok: false }
+  void checkDesktopNotifications()
+  notificationWorker.timer = setInterval(() => { void checkDesktopNotifications() }, 60000)
+  return { ok: true }
+}
+
+function ensureTray() {
+  if (tray) return tray
+  const candidates = [
+    path.join(__dirname, '..', 'src', 'assets', 'icon.png'),
+    path.join(__dirname, '..', 'dist', 'favicon.ico'),
+    path.join(process.resourcesPath || '', 'icon.png'),
+  ]
+  let icon = nativeImage.createEmpty()
+  for (const p of candidates) {
+    const img = nativeImage.createFromPath(p)
+    if (!img.isEmpty()) { icon = img; break }
+  }
+  tray = new Tray(icon)
+  tray.setToolTip('Inventory Manager')
+  const contextMenu = Menu.buildFromTemplate([
+    { label: 'Open Inventory Manager', click: () => showMainWindow() },
+    { label: 'Check notifications now', click: () => { void checkDesktopNotifications() } },
+    { type: 'separator' },
+    { label: 'Quit', click: () => { isQuitting = true; app.quit() } },
+  ])
+  tray.setContextMenu(contextMenu)
+  tray.on('double-click', () => showMainWindow())
+  return tray
+}
+
+ipcMain.handle('notifications:start-worker', (_event, payload) => startNotificationWorker(payload || {}))
+ipcMain.handle('notifications:stop-worker', () => { stopNotificationWorker(); return { ok: true } })
+ipcMain.handle('notifications:check-now', async () => { await checkDesktopNotifications(); return { ok: true } })
+
+// ---------------------------------------------------------------------------
+// App updates (manifest check + electron-updater auto download/install)
 // ---------------------------------------------------------------------------
 const UPDATE_MANIFEST_URL =
   process.env.UPDATE_MANIFEST_URL ||
@@ -301,38 +455,99 @@ function compareSemver(a, b) {
   return 0
 }
 
+function broadcastUpdateStatus(payload) {
+  for (const win of BrowserWindow.getAllWindows()) {
+    win.webContents.send('updates:status', payload)
+  }
+}
+
+function setupAutoUpdater() {
+  if (!autoUpdater) return
+  autoUpdater.autoDownload = true
+  autoUpdater.autoInstallOnAppQuit = true
+  autoUpdater.on('checking-for-update', () => broadcastUpdateStatus({ state: 'checking' }))
+  autoUpdater.on('update-available', (info) => broadcastUpdateStatus({ state: 'available', version: info?.version }))
+  autoUpdater.on('update-not-available', (info) => broadcastUpdateStatus({ state: 'up-to-date', version: info?.version }))
+  autoUpdater.on('download-progress', (p) => broadcastUpdateStatus({
+    state: 'downloading',
+    percent: Math.round(p?.percent || 0),
+    transferred: p?.transferred || 0,
+    total: p?.total || 0,
+  }))
+  autoUpdater.on('update-downloaded', (info) => broadcastUpdateStatus({ state: 'downloaded', version: info?.version }))
+  autoUpdater.on('error', (err) => broadcastUpdateStatus({ state: 'error', message: err?.message || 'Update error' }))
+}
+
 ipcMain.handle('app:get-version', () => app.getVersion())
+
+async function checkManifestUpdate() {
+  const current = app.getVersion()
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 10000)
+  const res = await net.fetch(UPDATE_MANIFEST_URL, { signal: controller.signal })
+  clearTimeout(timeout)
+  if (!res.ok) {
+    return { ok: false, current, message: `Update check failed (${res.status}).` }
+  }
+  const manifest = await res.json()
+  const entry = manifest?.desktop || {}
+  const latest = String(entry.version || '').trim()
+  const url = typeof entry.url === 'string' ? entry.url : ''
+  const notes = typeof entry.notes === 'string' ? entry.notes : ''
+  if (!latest) {
+    return { ok: false, current, message: 'Update manifest is missing desktop version.' }
+  }
+  const updateAvailable = compareSemver(latest, current) > 0
+  return {
+    ok: true,
+    current,
+    latest,
+    updateAvailable,
+    url,
+    notes,
+    checkedAt: new Date().toISOString(),
+    message: updateAvailable ? 'Update available.' : 'You are up to date.',
+  }
+}
 
 ipcMain.handle('updates:check', async () => {
   const current = app.getVersion()
   try {
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 10000)
-    const res = await net.fetch(UPDATE_MANIFEST_URL, { signal: controller.signal })
-    clearTimeout(timeout)
-    if (!res.ok) {
-      return { ok: false, current, message: `Update check failed (${res.status}).` }
+    const manifestResult = await checkManifestUpdate()
+
+    // If electron-updater is available (packaged app), also trigger real auto-update flow.
+    if (app.isPackaged && autoUpdater && manifestResult.updateAvailable) {
+      try {
+        await autoUpdater.checkForUpdates()
+        return { ...manifestResult, autoUpdate: true, message: 'Update available. Downloading...' }
+      } catch (e) {
+        return { ...manifestResult, autoUpdate: false, message: `Update available. Auto-download failed: ${e?.message || 'unknown error'}` }
+      }
     }
-    const manifest = await res.json()
-    const entry = manifest?.desktop || {}
-    const latest = String(entry.version || '').trim()
-    const url = typeof entry.url === 'string' ? entry.url : ''
-    const notes = typeof entry.notes === 'string' ? entry.notes : ''
-    if (!latest) {
-      return { ok: false, current, message: 'Update manifest is missing desktop version.' }
+
+    if (app.isPackaged && autoUpdater && !manifestResult.updateAvailable) {
+      // Still ask electron-updater for its view (no-op if no feed); don't fail manifest result.
+      autoUpdater.checkForUpdates().catch(() => {})
     }
-    const updateAvailable = compareSemver(latest, current) > 0
-    return {
-      ok: true,
-      current,
-      latest,
-      updateAvailable,
-      url,
-      notes,
-      checkedAt: new Date().toISOString(),
-      message: updateAvailable ? 'Update available.' : 'You are up to date.',
-    }
+
+    return { ...manifestResult, autoUpdate: !!(app.isPackaged && autoUpdater) }
   } catch (err) {
     return { ok: false, current, message: 'Unable to check for updates. Check your internet connection.' }
   }
+})
+
+ipcMain.handle('updates:download', async () => {
+  if (!app.isPackaged || !autoUpdater) return { ok: false, message: 'Auto-update is only available in the installed app.' }
+  try {
+    await autoUpdater.downloadUpdate()
+    return { ok: true }
+  } catch (e) {
+    return { ok: false, message: e?.message || 'Download failed' }
+  }
+})
+
+ipcMain.handle('updates:install', () => {
+  if (!app.isPackaged || !autoUpdater) return { ok: false, message: 'Auto-update is only available in the installed app.' }
+  autoUpdater.quitAndInstall(false, true)
+  return { ok: true }
 })

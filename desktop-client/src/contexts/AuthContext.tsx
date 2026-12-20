@@ -5,6 +5,16 @@ import type { AuthUser, BranchInfo } from '../services/api'
 import apiClient from '../services/api'
 import { hydrateOfflineCache } from '../services/offline'
 
+function syncDesktopNotificationWorker() {
+  const token = localStorage.getItem('accessToken')
+  const baseUrl = api.getApiBaseUrl()
+  if (token && baseUrl && window.inventoryNotifications?.startWorker) {
+    void window.inventoryNotifications.startWorker({ baseUrl, token })
+  } else {
+    void window.inventoryNotifications?.stopWorker?.()
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Context shape
 // ---------------------------------------------------------------------------
@@ -58,6 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (storedUser && accessToken) {
       try {
         setUser(JSON.parse(storedUser))
+        syncDesktopNotificationWorker()
         // Refresh user in background so profile changes (e.g. profile photo) apply
         api.getMyProfile()
           .then((profile) => {
@@ -98,9 +109,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setBranches([])
       setPermissions([])
       localStorage.removeItem('selectedBranch')
+      void window.inventoryNotifications?.stopWorker?.()
     }
     window.addEventListener('auth:expired', handleExpired)
     return () => window.removeEventListener('auth:expired', handleExpired)
+  }, [])
+
+  useEffect(() => {
+    const unsub = window.inventoryNotifications?.onOpen?.(() => {
+      window.location.hash = '#/notifications'
+    })
+    return () => { if (typeof unsub === 'function') unsub() }
   }, [])
 
   const loadPermissions = useCallback(async () => {
@@ -120,6 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem('refreshToken', result.refreshToken)
       localStorage.setItem('authUser', JSON.stringify(result.user))
       setUser(result.user)
+      syncDesktopNotificationWorker()
       // Clear any previous branch selection on new login
       setSelectedBranch(null)
       setBranches([])
@@ -148,6 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem('refreshToken')
       localStorage.removeItem('authUser')
       localStorage.removeItem('selectedBranch')
+      void window.inventoryNotifications?.stopWorker?.()
     }
   }, [])
 
@@ -169,6 +190,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
           localStorage.setItem('selectedBranch', JSON.stringify(selectResult.branch))
           setSelectedBranch(selectResult.branch)
+          syncDesktopNotificationWorker()
         } catch {
           // If auto-select fails, user will pick manually
         }
@@ -203,6 +225,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Store selected branch
       localStorage.setItem('selectedBranch', JSON.stringify(result.branch))
       setSelectedBranch(result.branch)
+      syncDesktopNotificationWorker()
       // Re-hydrate the offline cache so branch-scoped pulls swap to the newly
       // selected branch's data (getSelectedBranchId reads this localStorage key).
       void hydrateOfflineCache(apiClient).catch(() => {})

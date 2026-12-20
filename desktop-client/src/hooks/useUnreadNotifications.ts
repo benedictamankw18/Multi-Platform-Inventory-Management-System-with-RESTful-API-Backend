@@ -12,6 +12,8 @@ function canUseSystemNotifications() {
 }
 
 function maybeShowSystemNotification(item: UnreadItem) {
+  // Desktop main-process worker handles native notifications (including tray/background).
+  if (window.inventoryNotifications) return
   if (!canUseSystemNotifications()) return
   if (Notification.permission !== 'granted') return
   const title = item.title?.trim() || 'New notification'
