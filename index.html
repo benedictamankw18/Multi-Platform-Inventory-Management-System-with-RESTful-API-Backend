@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -48,6 +48,22 @@
         max-width: 1080px;
         margin: 0 auto;
         padding: 0 20px;
+      }
+
+      .scene-3d {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 0;
+        opacity: 0.75;
+      }
+
+      main,
+      .site-footer {
+        position: relative;
+        z-index: 1;
       }
 
       a {
@@ -119,27 +135,191 @@
         flex: none;
       }
 
-      .nav-links {
+      .menu-toggle {
+        display: inline-flex;
         margin-left: auto;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #ffffff;
+        color: var(--ink);
+        cursor: pointer;
+        padding: 0;
+        flex: none;
+      }
+
+      .menu-toggle:hover,
+      .menu-close:hover {
+        border-color: #c7d2fe;
+      }
+
+      .menu-toggle:focus-visible,
+      .menu-close:focus-visible,
+      .nav-links a:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .menu-toggle-bars {
+        display: inline-grid;
+        gap: 4px;
+      }
+
+      .menu-toggle-bars span {
+        display: block;
+        width: 18px;
+        height: 2px;
+        background: currentColor;
+        border-radius: 2px;
+      }
+
+      .menu-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(17, 24, 39, 0.38);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease;
+        z-index: 40;
+      }
+
+      .menu-backdrop.open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .menu-drawer {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: min(340px, 88vw);
+        background: #ffffff;
+        border-left: 1px solid var(--line);
+        box-shadow: -12px 0 30px rgba(17, 24, 39, 0.08);
+        transform-origin: right center;
+        transform: translateX(100%) rotateY(-14deg) scale(0.96);
+        transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+        z-index: 50;
+        padding: 18px 20px 24px;
+        overflow-y: auto;
+        display: inline-table;
+        height: -webkit-fill-available;
+      }
+
+      .menu-drawer.open {
+        transform: translateX(0) rotateY(0) scale(1);
+      }
+
+      .menu-drawer.open .nav-links a {
+        animation: menu-link-in-3d 0.32s ease both;
+      }
+
+      .menu-drawer.open .nav-links a:nth-child(2) { animation-delay: 0.03s; }
+      .menu-drawer.open .nav-links a:nth-child(3) { animation-delay: 0.06s; }
+      .menu-drawer.open .nav-links a:nth-child(4) { animation-delay: 0.09s; }
+      .menu-drawer.open .nav-links a:nth-child(5) { animation-delay: 0.12s; }
+      .menu-drawer.open .nav-links a:nth-child(6) { animation-delay: 0.15s; }
+      .menu-drawer.open .nav-links a:nth-child(7) { animation-delay: 0.18s; }
+      .menu-drawer.open .nav-links a:nth-child(8) { animation-delay: 0.21s; }
+      .menu-drawer.open .nav-links a:nth-child(9) { animation-delay: 0.24s; }
+      .menu-drawer.open .nav-links a:nth-child(10) { animation-delay: 0.27s; }
+
+      .menu-drawer-head {
         display: flex;
-        flex-wrap: wrap;
-        gap: 16px;
-        font-size: 0.9rem;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 14px;
+        margin-bottom: 14px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .menu-title {
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .menu-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #ffffff;
+        color: var(--ink);
+        cursor: pointer;
+        padding: 0;
+        font-size: 1.25rem;
+        line-height: 1;
+      }
+
+      .nav-links {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+        font-size: 0.96rem;
       }
 
       .nav-links a {
+        display: block;
+        width: 100%;
         color: var(--muted);
         text-decoration: none;
+        padding: 10px 0;
+        border-bottom: 1px solid #f3f4f6;
+      }
+
+      .nav-links a:last-child {
+        border-bottom: 0;
       }
 
       .nav-links a:hover {
         color: var(--ink);
-        text-decoration: underline;
+      }
+
+      body.menu-open {
+        overflow: hidden;
       }
 
       /* ---------- hero ---------- */
       .hero {
         padding: 60px 0 34px;
+        perspective: 1200px;
+      }
+
+      .hero-3d {
+        transform-style: preserve-3d;
+        transform: rotateX(var(--hero-rx, 0deg)) rotateY(var(--hero-ry, 0deg));
+        transition: transform 180ms ease-out;
+      }
+
+      .hero-3d > * {
+        transform-style: preserve-3d;
+      }
+
+      .hero-3d .hero-logo {
+        animation: hero-float-3d 6s ease-in-out infinite;
+      }
+
+      .hero-3d h1 {
+        transform: translateZ(26px);
+      }
+
+      .hero-3d .lede {
+        transform: translateZ(16px);
+      }
+
+      .hero-3d .cta-row,
+      .hero-3d .badges {
+        transform: translateZ(10px);
       }
 
       .eyebrow {
@@ -502,17 +682,53 @@
       }
 
       @media (max-width: 720px) {
-        .nav-links {
+        .hero {
+          padding: 36px 0 24px;
+        }
+      }
+
+      @keyframes hero-float-3d {
+        0%, 100% {
+          transform: translateZ(0) rotateX(0deg) rotateY(-4deg) translateY(0);
+        }
+        50% {
+          transform: translateZ(18px) rotateX(3deg) rotateY(4deg) translateY(-4px);
+        }
+      }
+
+      @keyframes menu-link-in-3d {
+        from {
+          opacity: 0;
+          transform: translateX(18px) rotateY(-18deg);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(0) rotateY(0deg);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .scene-3d {
           display: none;
         }
 
-        .hero {
-          padding: 36px 0 24px;
+        .hero-3d,
+        .hero-3d .hero-logo,
+        .menu-drawer,
+        .menu-backdrop {
+          animation: none !important;
+          transition: none !important;
+        }
+
+        .menu-drawer.open .nav-links a {
+          animation: none !important;
         }
       }
     </style>
   </head>
   <body>
+    <canvas class="scene-3d" id="scene-3d" aria-hidden="true"></canvas>
+
     <header class="site-header">
       <div class="wrap">
         <nav class="nav">
@@ -537,7 +753,7 @@
 
     <main id="top">
       <section class="hero">
-        <div class="wrap">
+        <div class="wrap hero-3d">
           <img class="hero-logo" src="images/logo/favicon.svg" alt="Inventory Manager logo" />
           <span class="eyebrow">Cloud &amp; offline &middot; Web / Desktop / Mobile</span>
           <h1>Multi-platform inventory management that keeps working when the network does not.</h1>
@@ -1391,10 +1607,74 @@
       </div>
     </footer>
 
+    <div class="menu-backdrop" hidden></div>
+    <aside class="menu-drawer" id="site-nav" aria-hidden="true" aria-label="Site menu">
+      <div class="menu-drawer-head">
+        <span class="menu-title">Menu</span>
+        <button class="menu-close" type="button" aria-label="Close menu">&times;</button>
+      </div>
+      <div class="nav-links">
+        <a href="#platforms">Platforms</a>
+        <a href="#offline">Offline sync</a>
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#matrix">Capabilities</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#docs">Docs</a>
+        <a href="#contact">Contact</a>
+        <a href="downloads.html">Downloads</a>
+        <a href="https://multi-platform-inventory-management.vercel.app" target="_blank" rel="noopener">Try Demo (admin / Admin@1234)</a>
+      </div>
+    </aside>
+
     <script>
       try {
         document.getElementById('year').textContent = String(new Date().getFullYear())
       } catch (e) {}
+
+      try {
+        var menuButton = document.querySelector('.menu-toggle')
+        var menuDrawer = document.getElementById('site-nav')
+        var menuBackdrop = document.querySelector('.menu-backdrop')
+        var menuClose = document.querySelector('.menu-close')
+        if (menuButton && menuDrawer && menuBackdrop) {
+          var setMenu = function (open) {
+            menuButton.setAttribute('aria-expanded', open ? 'true' : 'false')
+            menuButton.setAttribute('aria-label', open ? 'Close menu' : 'Open menu')
+            menuDrawer.classList.toggle('open', open)
+            menuDrawer.setAttribute('aria-hidden', open ? 'false' : 'true')
+            menuBackdrop.classList.toggle('open', open)
+            menuBackdrop.hidden = !open
+            document.body.classList.toggle('menu-open', open)
+          }
+
+          menuButton.addEventListener('click', function () {
+            var open = menuButton.getAttribute('aria-expanded') === 'true'
+            setMenu(!open)
+          })
+
+          if (menuClose) {
+            menuClose.addEventListener('click', function () {
+              setMenu(false)
+            })
+          }
+
+          menuBackdrop.addEventListener('click', function () {
+            setMenu(false)
+          })
+
+          menuDrawer.querySelectorAll('a').forEach(function (link) {
+            link.addEventListener('click', function () {
+              setMenu(false)
+            })
+          })
+
+          document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') setMenu(false)
+          })
+        }
+      } catch (e) {}
     </script>
+    <script src="site-3d.js"></script>
   </body>
 </html>

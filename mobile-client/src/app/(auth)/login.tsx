@@ -1,6 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
+  AccessibilityInfo,
+  Animated,
   ActivityIndicator,
+  Easing,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -29,6 +32,90 @@ export default function LoginScreen() {
   const [localError, setLocalError] = useState<string | null>(null)
   // Remember which logo URL failed so a later, valid one still renders.
   const [failedLogo, setFailedLogo] = useState<string | null>(null)
+  const [float] = useState(() => new Animated.Value(0))
+  const [intro] = useState(() => new Animated.Value(0))
+
+  useEffect(() => {
+    let cancelled = false
+    let animation: Animated.CompositeAnimation | null = null
+
+    AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
+      if (cancelled) return
+      if (reduced) {
+        intro.setValue(1)
+        float.setValue(1)
+        return
+      }
+
+      Animated.timing(intro, {
+        toValue: 1,
+        duration: 520,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start()
+
+      animation = Animated.loop(
+        Animated.sequence([
+          Animated.timing(float, {
+            toValue: 1,
+            duration: 2400,
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: true,
+          }),
+          Animated.timing(float, {
+            toValue: 0,
+            duration: 2400,
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: true,
+          }),
+        ])
+      )
+      animation.start()
+    })
+
+    return () => {
+      cancelled = true
+      animation?.stop()
+    }
+  }, [float, intro])
+
+  const brandingStyle = {
+    opacity: intro,
+    transform: [
+      { perspective: 900 },
+      {
+        rotateY: float.interpolate({
+          inputRange: [0, 1],
+          outputRange: [-8, 8],
+        }),
+      },
+      {
+        translateY: float.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0, -5],
+        }),
+      },
+    ],
+  }
+
+  const cardStyle = {
+    opacity: intro,
+    transform: [
+      { perspective: 900 },
+      {
+        rotateX: intro.interpolate({
+          inputRange: [0, 1],
+          outputRange: [10, 0],
+        }),
+      },
+      {
+        translateY: intro.interpolate({
+          inputRange: [0, 1],
+          outputRange: [18, 0],
+        }),
+      },
+    ],
+  }
 
   async function onSubmit() {
     if (!usernameOrEmail.trim() || !password) {
@@ -65,7 +152,7 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={styles.branding}>
+      <Animated.View style={[styles.branding, brandingStyle]}>
         {logo && logo !== failedLogo ? (
           <Image
             source={{ uri: logo }}
@@ -75,9 +162,9 @@ export default function LoginScreen() {
           />
         ) : null}
         <Text style={styles.brandName}>{name || 'Inventory Manager'}</Text>
-      </View>
+      </Animated.View>
 
-      <View style={styles.card}>
+      <Animated.View style={[styles.card, cardStyle]}>
         <Text style={styles.subtitle}>Sign in to continue</Text>
 
         <Text style={styles.label}>Username or email</Text>
@@ -154,7 +241,7 @@ export default function LoginScreen() {
             {serverUrl ?? 'No server configured'}
           </Text>
         </Pressable>
-      </View>
+      </Animated.View>
     </KeyboardAvoidingView>
   )
 }

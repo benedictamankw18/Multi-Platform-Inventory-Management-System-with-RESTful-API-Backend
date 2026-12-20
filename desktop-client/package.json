@@ -1,7 +1,7 @@
 {
   "name": "desktop-client",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Inventory Manager desktop app (renderer-only; connects to a configurable API, hosted demo by default)",
   "author": "Benedict Amankwa Osei <benedictamankwa18@gmail.com>",
   "type": "module",
