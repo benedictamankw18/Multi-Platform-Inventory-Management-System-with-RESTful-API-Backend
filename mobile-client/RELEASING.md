@@ -65,10 +65,10 @@ value for a sensible prefill, not for correctness — but **do** set it, so user
 
 `eas.json` sets `"appVersionSource": "local"`, so version numbers live in `app.json`:
 
-- `android.versionCode` — integer, must increase for every Play release. **Currently absent from
-  `app.json`**; the generated `android/app/build.gradle` carries `versionCode 1`.
-- `ios.buildNumber` — string, must increase for every App Store upload. Also absent.
-- `version` (`1.0.0`) — the user-facing version.
+- `android.versionCode` — integer, must increase for every Play release. Currently `2` in
+  `app.json`; regenerate native config so `android/app/build.gradle` picks it up.
+- `ios.buildNumber` — string, must increase for every App Store upload. Currently `"2"`.
+- `version` (`1.0.1`) — the user-facing version.
 
 Because `android/` and `ios/` are regenerated from `app.json`, set `versionCode`/`buildNumber` in
 `app.json` so they survive the next prebuild rather than being edited in the generated tree.
@@ -90,7 +90,8 @@ The primary path for an APK you install yourself or hand to a user.
 > - The **release** build type is signed: `android/app/build.gradle:112-115` sets
 >   `release { signingConfig signingConfigs.debug }`, so `assembleRelease` emits a signed,
 >   installable APK with no extra keystore work.
-> - `applicationId 'com.inventorymanager.mobile'`, `versionCode 1`, `versionName "1.0.0"`.
+> - `applicationId 'com.inventorymanager.mobile'`, `versionCode 2`, `versionName "1.0.1"` after
+>   native config regeneration.
 > - `release/` is the intended, gitignored output directory (`.gitignore:44`).
 
 ```powershell

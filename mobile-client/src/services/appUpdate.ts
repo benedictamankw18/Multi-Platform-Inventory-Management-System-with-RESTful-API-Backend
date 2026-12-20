@@ -44,7 +44,7 @@ export function getCurrentAppVersion(): string {
   const v =
     (Constants.expoConfig as { version?: string } | null | undefined)?.version ||
     (Constants.manifest2 as { extra?: { expoClient?: { version?: string } } } | null | undefined)?.extra?.expoClient?.version ||
-    '1.0.0';
+    '1.0.1';
   return String(v);
 }
 

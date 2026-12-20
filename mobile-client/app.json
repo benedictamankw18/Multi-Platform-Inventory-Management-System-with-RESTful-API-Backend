@@ -3,7 +3,7 @@
     "name": "Inventory Manager",
     "slug": "mobile-client",
     "scheme": "mpims",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -59,6 +59,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.inventorymanager.mobile",
+      "buildNumber": "2",
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "This app needs access to your photo library to attach product images.",
         "NSCameraUsageDescription": "This app needs access to your camera to take product photos and scan barcodes.",
@@ -68,6 +69,7 @@
     },
     "android": {
       "package": "com.inventorymanager.mobile",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#000000",
         "foregroundImage": "./assets/adaptive-icon-foreground.png",

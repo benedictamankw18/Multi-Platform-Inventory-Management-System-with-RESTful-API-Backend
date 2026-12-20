@@ -1,0 +1,366 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="images/logo/favicon.svg" />
+    <title>Download Inventory Manager</title>
+    <meta
+      name="description"
+      content="Download Inventory Manager for Windows desktop (.exe) and Android (.apk)."
+    />
+    <style>
+      :root {
+        --ink: #111827;
+        --muted: #4b5563;
+        --muted-2: #6b7280;
+        --line: #e5e7eb;
+        --bg: #f7f8fa;
+        --card: #ffffff;
+        --accent: #4338ca;
+        --accent-soft: #eef2ff;
+        --accent-line: #e0e7ff;
+        --ok: #047857;
+        --ok-soft: #ecfdf5;
+        --ok-line: #d1fae5;
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu,
+          Cantarell, "Helvetica Neue", Arial, sans-serif;
+        font-size: 16px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+      .scene-3d {
+        position: fixed; inset: 0; width: 100%; height: 100%;
+        pointer-events: none; z-index: 0; opacity: 0.75;
+      }
+      main, .site-footer { position: relative; z-index: 1; }
+      a { color: var(--accent); }
+      h1, h2, h3 { line-height: 1.2; letter-spacing: -0.02em; }
+      h1 { font-size: clamp(1.9rem, 4.5vw, 3rem); margin: 18px 0 16px; }
+      h2 { font-size: clamp(1.2rem, 2.2vw, 1.6rem); margin: 0 0 10px; }
+      h3 { font-size: 1.05rem; margin: 0 0 8px; }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+        font-size: 0.88em;
+        background: #f3f4f6;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 1px 5px;
+      }
+      .site-header {
+        position: sticky; top: 0; z-index: 10;
+        background: rgba(247, 248, 250, 0.92);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--line);
+      }
+      .nav { display: flex; align-items: center; gap: 16px; min-height: 60px; flex-wrap: wrap; }
+      .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--ink); text-decoration: none; }
+      .brand-logo { width: 30px; height: 30px; object-fit: contain; flex: none; }
+      .menu-toggle {
+        display: inline-flex;
+        margin-left: auto;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #ffffff;
+        color: var(--ink);
+        cursor: pointer;
+        padding: 0;
+        flex: none;
+      }
+      .menu-toggle:hover, .menu-close:hover { border-color: #c7d2fe; }
+      .menu-toggle:focus-visible, .menu-close:focus-visible, .nav-links a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .menu-toggle-bars { display: inline-grid; gap: 4px; }
+      .menu-toggle-bars span { display: block; width: 18px; height: 2px; background: currentColor; border-radius: 2px; }
+      .menu-backdrop {
+        position: fixed; inset: 0; background: rgba(17, 24, 39, 0.38);
+        opacity: 0; pointer-events: none; transition: opacity 0.25s ease; z-index: 40;
+      }
+      .menu-backdrop.open { opacity: 1; pointer-events: auto; }
+      .menu-drawer {
+        position: fixed; top: 0; right: 0; bottom: 0; width: min(340px, 88vw);
+        background: #ffffff; border-left: 1px solid var(--line);
+        box-shadow: -12px 0 30px rgba(17, 24, 39, 0.08);
+        transform-origin: right center;
+        transform: translateX(100%) rotateY(-14deg) scale(0.96);
+        transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+        z-index: 50; padding: 18px 20px 24px; overflow-y: auto;
+      }
+      .menu-drawer.open { transform: translateX(0) rotateY(0) scale(1); }
+      .menu-drawer.open .nav-links a { animation: menu-link-in-3d 0.32s ease both; }
+      .menu-drawer.open .nav-links a:nth-child(2) { animation-delay: 0.03s; }
+      .menu-drawer.open .nav-links a:nth-child(3) { animation-delay: 0.06s; }
+      .menu-drawer.open .nav-links a:nth-child(4) { animation-delay: 0.09s; }
+      .menu-drawer.open .nav-links a:nth-child(5) { animation-delay: 0.12s; }
+      .menu-drawer.open .nav-links a:nth-child(6) { animation-delay: 0.15s; }
+      .menu-drawer.open .nav-links a:nth-child(7) { animation-delay: 0.18s; }
+      .menu-drawer.open .nav-links a:nth-child(8) { animation-delay: 0.21s; }
+      .menu-drawer-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line);
+      }
+      .menu-title { font-size: 0.95rem; font-weight: 700; color: var(--ink); }
+      .menu-close {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 10px;
+        background: #ffffff; color: var(--ink); cursor: pointer; padding: 0;
+        font-size: 1.25rem; line-height: 1;
+      }
+      .nav-links { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 0.96rem; }
+      .nav-links a {
+        display: block; width: 100%; color: var(--muted); text-decoration: none;
+        padding: 10px 0; border-bottom: 1px solid #f3f4f6;
+      }
+      .nav-links a:last-child { border-bottom: 0; }
+      .nav-links a:hover { color: var(--ink); text-decoration: none; }
+      .nav-links a.active { color: var(--accent); font-weight: 600; }
+      body.menu-open { overflow: hidden; }
+      .hero { padding: 56px 0 28px; perspective: 1200px; }
+      .hero-3d {
+        transform-style: preserve-3d;
+        transform: rotateX(var(--hero-rx, 0deg)) rotateY(var(--hero-ry, 0deg));
+        transition: transform 180ms ease-out;
+      }
+      .hero-3d > * { transform-style: preserve-3d; }
+      .hero-3d .eyebrow { display: inline-block; animation: hero-float-3d 6s ease-in-out infinite; }
+      .hero-3d h1 { transform: translateZ(26px); }
+      .hero-3d .lede { transform: translateZ(16px); }
+      .hero-3d .cta-row { transform: translateZ(10px); }
+      .eyebrow {
+        display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em;
+        text-transform: uppercase; color: var(--accent); background: var(--accent-soft);
+        border: 1px solid var(--accent-line); border-radius: 999px; padding: 5px 12px;
+      }
+      .lede { font-size: clamp(1rem, 1.9vw, 1.12rem); color: var(--muted); max-width: 74ch; margin: 0 0 24px; }
+      .cta-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+      .btn {
+        display: inline-block; padding: 11px 18px; border-radius: 10px; font-size: 0.94rem;
+        font-weight: 600; text-decoration: none; border: 1px solid var(--accent);
+        background: var(--accent); color: #ffffff;
+      }
+      .btn:hover { filter: brightness(1.08); }
+      .btn.ghost { background: #ffffff; color: var(--ink); border-color: var(--line); }
+      .btn.ghost:hover { border-color: #c7d2fe; filter: none; }
+      .section { padding: 28px 0; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+      .card {
+        background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 22px;
+      }
+      .card p { margin: 0 0 12px; color: var(--muted); font-size: 0.95rem; }
+      .card ul { margin: 0 0 16px; padding-left: 18px; color: var(--muted); font-size: 0.94rem; }
+      .card li + li { margin-top: 5px; }
+      .tag {
+        display: inline-block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em;
+        text-transform: uppercase; color: var(--ok); background: var(--ok-soft);
+        border: 1px solid var(--ok-line); border-radius: 999px; padding: 3px 9px; margin-bottom: 10px;
+      }
+      .meta { font-size: 0.86rem; color: var(--muted-2); margin-top: 10px; }
+      .note {
+        margin-top: 18px; padding: 14px 16px; border-radius: 10px; border: 1px solid var(--line);
+        background: #fff; color: var(--muted); font-size: 0.92rem;
+      }
+      .site-footer {
+        margin-top: 40px; padding: 26px 0 40px; border-top: 1px solid var(--line);
+        font-size: 0.88rem; color: var(--muted-2);
+      }
+      .foot { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; justify-content: space-between; }
+      @media (max-width: 720px) {
+        .hero { padding: 36px 0 24px; }
+      }
+      @keyframes hero-float-3d {
+        0%, 100% { transform: translateZ(0) rotateX(0deg) rotateY(-4deg) translateY(0); }
+        50% { transform: translateZ(18px) rotateX(3deg) rotateY(4deg) translateY(-4px); }
+      }
+      @keyframes menu-link-in-3d {
+        from { opacity: 0; transform: translateX(18px) rotateY(-18deg); }
+        to { opacity: 1; transform: translateX(0) rotateY(0deg); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .scene-3d { display: none; }
+        .hero-3d, .hero-3d .eyebrow, .menu-drawer, .menu-backdrop {
+          animation: none !important;
+          transition: none !important;
+        }
+        .menu-drawer.open .nav-links a { animation: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas class="scene-3d" id="scene-3d" aria-hidden="true"></canvas>
+
+    <header class="site-header">
+      <div class="wrap">
+        <nav class="nav">
+          <a class="brand" href="index.html">
+            <img class="brand-logo" src="images/logo/favicon.svg" alt="" />
+            <span>Inventory Manager</span>
+          </a>
+          <button class="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav">
+            <span class="menu-toggle-bars" aria-hidden="true">
+              <span></span>
+              <span></span>
+              <span></span>
+            </span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="wrap hero-3d">
+          <span class="eyebrow">Downloads</span>
+          <h1>Download Inventory Manager</h1>
+          <p class="lede">
+            Get the desktop app for Windows and the mobile app for Android. Both clients connect to the same
+            Inventory Manager backend and support offline-first workflows with sync.
+          </p>
+          <div class="cta-row">
+            <a class="btn" href="https://github.com/benedictamankw18/Multi-Platform-Inventory-Management-System-with-RESTful-API-Backend/releases/latest">View all releases</a>
+            <a class="btn ghost" href="index.html">Back to home</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap">
+          <div class="grid">
+            <article class="card">
+              <span class="tag">Windows</span>
+              <h2>Desktop app (.exe)</h2>
+              <p>Windows desktop client (Electron) for back office and POS use, with local offline storage and sync.</p>
+              <ul>
+                <li>Installer (recommended): <code>Inventory-Manager-Setup-1.0.1.exe</code></li>
+                <li>Portable: <code>Inventory-Manager-Portable-1.0.1.exe</code></li>
+                <li>Supports hardware scanner and native printing</li>
+              </ul>
+              <div class="cta-row">
+                <a class="btn" href="https://github.com/benedictamankw18/Multi-Platform-Inventory-Management-System-with-RESTful-API-Backend/releases/download/v1.0.1/Inventory-Manager-Setup-1.0.1.exe">Download installer (.exe)</a>
+                <a class="btn ghost" href="https://github.com/benedictamankw18/Multi-Platform-Inventory-Management-System-with-RESTful-API-Backend/releases/download/v1.0.1/Inventory-Manager-Portable-1.0.1.exe">Download portable (.exe)</a>
+              </div>
+              <div class="meta">Version: v1.0.1 (Windows x64)</div>
+            </article>
+
+            <article class="card">
+              <span class="tag">Android</span>
+              <h2>Mobile app (.apk)</h2>
+              <p>Android mobile client (Expo/React Native) for sales, stock operations, and on-the-go inventory work.</p>
+              <ul>
+                <li>Package: <code>Inventory-Manager-1.0.1.apk</code></li>
+                <li>Camera barcode scanning and local SQLite offline storage</li>
+                <li>Syncs when connectivity is available</li>
+              </ul>
+              <div class="cta-row">
+                <a class="btn" href="https://github.com/benedictamankw18/Multi-Platform-Inventory-Management-System-with-RESTful-API-Backend/releases/download/v1.0.1/Inventory-Manager-1.0.1.apk">Download Android app (.apk)</a>
+              </div>
+              <div class="meta">Version: v1.0.1 (Android APK)</div>
+            </article>
+          </div>
+
+          <div class="note">
+            <strong>Android install note:</strong> If Android blocks the install, allow installs from your browser/file manager
+            ("Install unknown apps") and then retry. For updates, use the in-app update check when available.
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="foot">
+          <div>
+            <strong>Inventory Manager</strong>
+            <div style="margin-top: 4px">
+              Multi-platform inventory management with a RESTful API backend, cloud sync and offline-first operation.
+            </div>
+          </div>
+          <div>
+            <span id="year">2026</span> Benedict Osei Amankwa &middot; MIT License
+            <div style="margin-top: 4px">
+              <a href="https://github.com/benedictamankw18/Multi-Platform-Inventory-Management-System-with-RESTful-API-Backend/blob/main/LICENSE">LICENSE</a> &middot;
+              <a href="https://github.com/benedictamankw18/Multi-Platform-Inventory-Management-System-with-RESTful-API-Backend" rel="noopener">Source on GitHub</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <div class="menu-backdrop" hidden></div>
+    <aside class="menu-drawer" id="site-nav" aria-hidden="true" aria-label="Site menu">
+      <div class="menu-drawer-head">
+        <span class="menu-title">Menu</span>
+        <button class="menu-close" type="button" aria-label="Close menu">&times;</button>
+      </div>
+      <div class="nav-links">
+        <a href="index.html#platforms">Platforms</a>
+        <a href="index.html#offline">Offline sync</a>
+        <a href="index.html#features">Features</a>
+        <a href="index.html#docs">Docs</a>
+        <a href="index.html#contact">Contact</a>
+        <a class="active" href="downloads.html">Downloads</a>
+        <a href="https://multi-platform-inventory-management.vercel.app" target="_blank" rel="noopener">Try Demo (admin / Admin@1234)</a>
+      </div>
+    </aside>
+
+    <script>
+      try {
+        document.getElementById('year').textContent = String(new Date().getFullYear())
+      } catch (e) {}
+
+      try {
+        var menuButton = document.querySelector('.menu-toggle')
+        var menuDrawer = document.getElementById('site-nav')
+        var menuBackdrop = document.querySelector('.menu-backdrop')
+        var menuClose = document.querySelector('.menu-close')
+        if (menuButton && menuDrawer && menuBackdrop) {
+          var setMenu = function (open) {
+            menuButton.setAttribute('aria-expanded', open ? 'true' : 'false')
+            menuButton.setAttribute('aria-label', open ? 'Close menu' : 'Open menu')
+            menuDrawer.classList.toggle('open', open)
+            menuDrawer.setAttribute('aria-hidden', open ? 'false' : 'true')
+            menuBackdrop.classList.toggle('open', open)
+            menuBackdrop.hidden = !open
+            document.body.classList.toggle('menu-open', open)
+          }
+
+          menuButton.addEventListener('click', function () {
+            var open = menuButton.getAttribute('aria-expanded') === 'true'
+            setMenu(!open)
+          })
+
+          if (menuClose) {
+            menuClose.addEventListener('click', function () {
+              setMenu(false)
+            })
+          }
+
+          menuBackdrop.addEventListener('click', function () {
+            setMenu(false)
+          })
+
+          menuDrawer.querySelectorAll('a').forEach(function (link) {
+            link.addEventListener('click', function () {
+              setMenu(false)
+            })
+          })
+
+          document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') setMenu(false)
+          })
+        }
+      } catch (e) {}
+    </script>
+    <script src="site-3d.js"></script>
+  </body>
+</html>
